@@ -39,6 +39,22 @@ def test_home_counts_are_real_counts(client):
     assert "75" in html
 
 
+def test_home_cards_link_to_their_pages(client):
+    login(client)
+    html = client.get("/").get_data(as_text=True)
+    assert 'href="/users"' in html
+    assert 'href="/attendance"' in html
+    assert 'href="/mileage"' in html
+    assert "More info" in html
+    # A Standard user gets no Users link: the page is Admin-only,
+    # so the link would only land on a 403.
+    login(client, "user@example.com")
+    html = client.get("/").get_data(as_text=True)
+    assert 'href="/users"' not in html
+    assert 'href="/attendance"' in html
+    assert 'href="/mileage"' in html
+
+
 def test_attendance_clock_in_out_and_double_clock_in(client):
     login(client, "user@example.com")
     response = client.post(

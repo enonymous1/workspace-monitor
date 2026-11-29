@@ -1,5 +1,26 @@
 # Changelog
 
+## 3.4.0 — 2026-11-29
+
+### Added
+
+- **Schedule views:** the Schedule page now has four views,
+  switched by pills that keep the user filter — Week (one row
+  per day, the default), 2 weeks (two week tables), Month (a
+  real calendar grid, Monday first, out-of-month days muted,
+  events as time + title badges coloured by type), and List
+  (a flat chronological table for 30 days from the anchor).
+  Previous/next steps by the view's span (week, 2 weeks,
+  month, 30 days). Standard users still see only their own
+  events in every view. All four views are server-rendered,
+  so the Pages freeze keeps working (it freezes the default
+  week view).
+- **Home cards link to their pages:** each Home small-box now
+  has an AdminLTE "More info" footer link to the page it
+  counts (Users, Attendance, Mileage). The Users link is
+  Admin-only, like the page — anyone else would land on a
+  403, so they get no link.
+
 ## 3.3.1 — 2026-11-29
 
 ### Changed

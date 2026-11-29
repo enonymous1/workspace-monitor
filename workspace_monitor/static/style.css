@@ -51,6 +51,14 @@ main h1 {
   z-index: 0;
 }
 
+/* Month-grid calendar: equal-width day columns, cells aligned
+   to the top so event badges stack from the day number down. */
+.month-grid th,
+.month-grid td {
+  width: 14.285%;
+  vertical-align: top;
+}
+
 /* Per-user colour dot: same colour as the user's map pin
    (attendance table and map legend). */
 .user-dot {

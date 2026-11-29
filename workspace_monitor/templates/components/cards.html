@@ -13,7 +13,7 @@
 </div>
 {% endmacro %}
 
-{% macro widget_card(title, value, icon="bi-speedometer2", color="info") %}
+{% macro widget_card(title, value, icon="bi-speedometer2", color="info", url=none) %}
 <div class="col-lg-3 col-6">
   <div class="small-box text-bg-{{ color }}">
     <div class="inner">
@@ -23,6 +23,9 @@
     <div class="small-box-icon">
       <i class="bi {{ icon }}"></i>
     </div>
+    {% if url %}
+    <a href="{{ url }}" class="small-box-footer">More info <i class="bi bi-arrow-right-circle"></i></a>
+    {% endif %}
   </div>
 </div>
 {% endmacro %}

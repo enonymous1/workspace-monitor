@@ -6,8 +6,15 @@
     {% call card("Filters") %}
 <p>Read-only calendar. Events come from the seed data (or direct database edits); there is currently no create, edit, or delete.</p>
 
+<ul class="nav nav-pills mb-3">
+  {% for name in views %}
+  <li class="nav-item"><a class="nav-link {% if view == name %}active{% endif %}" href="{{ view_urls[name] }}">{{ view_labels[name] }}</a></li>
+  {% endfor %}
+</ul>
+
 <form method="get" action="{{ url_for('schedule.schedule') }}">
-  <label>Week starting <input type="date" name="week_start" value="{{ week_start.isoformat() }}" class="form-control"></label>
+  <input type="hidden" name="view" value="{{ view }}">
+  <label>{% if view == 'month' %}Month of{% else %}Week starting{% endif %} <input type="date" name="week_start" value="{{ anchor.isoformat() }}" class="form-control"></label>
   {% if all_users %}
   <label>Filter users
     <select name="user_emails" multiple class="form-select">
@@ -18,21 +25,64 @@
   </label>
   {% endif %}
   <button type="submit" class="btn btn-primary">Show</button>
-  <a href="{{ url_for('schedule.schedule', week_start=prev_week.isoformat()) }}">Previous week</a>
-  <a href="{{ url_for('schedule.schedule', week_start=next_week.isoformat()) }}">Next week</a>
+  <a href="{{ prev_url }}">{{ prev_label }}</a>
+  <a href="{{ next_url }}">{{ next_label }}</a>
 </form>
 
     {% endcall %}
-    {% call card("Week of " ~ week_start.isoformat()) %}
+{% if view == 'month' %}
+    {% call card(month_label) %}
+<table class="table table-bordered month-grid">
+  <thead><tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr></thead>
+  <tbody>
+  {% for week in weeks %}
+    <tr>
+    {% for day in week %}
+      <td class="{% if not day.in_month %}text-muted bg-light-subtle{% endif %}{% if day.date.isoformat() == today_iso %} table-primary{% endif %}">
+        <strong>{{ day.date.day }}</strong>
+        {% for event in day.events %}
+          <span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }} d-block text-start text-wrap mt-1" title="{{ event.event_title }} — {{ event.user_email }} — {{ event.start_time }} to {{ event.end_time }}">{{ event.start_time[11:16] }} {{ event.event_title }}</span>
+        {% endfor %}
+      </td>
+    {% endfor %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+    {% endcall %}
+{% elif view == 'list' %}
+    {% call card("Events " ~ range_start.isoformat() ~ " to " ~ range_end.isoformat()) %}
+{% if events %}
+<table class="table table-striped table-hover">
+  <thead><tr><th>Date</th><th>Time</th><th>Event</th><th>User</th><th>Type</th></tr></thead>
+  <tbody>
+  {% for event in events %}
+    <tr>
+      <td>{{ event.start_time[:10] }}</td>
+      <td>{{ event.start_time[11:16] }}–{{ event.end_time[11:16] }}</td>
+      <td>{{ event.event_title }}</td>
+      <td>{{ event.user_email }}</td>
+      <td><span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }}">{{ event.event_type }}</span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="text-muted">No events in this range.</p>
+{% endif %}
+    {% endcall %}
+{% else %}
+{% for week in weeks %}
+    {% call card("Week of " ~ week[0].date.isoformat()) %}
 <table class="table table-striped table-hover">
   <thead><tr><th>Day</th><th>Events</th></tr></thead>
   <tbody>
-  {% for day in days %}
+  {% for day in week %}
     <tr>
       <td>{{ day.date.strftime('%a %Y-%m-%d') }}</td>
       <td>
         {% for event in day.events %}
-          <p><strong>{{ event.event_title }}</strong> — {{ event.user_email }} — {{ event.start_time }} to {{ event.end_time }} ({{ event.event_type }})</p>
+          <p><span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }}">{{ event.event_type }}</span> <strong>{{ event.event_title }}</strong> — {{ event.user_email }} — {{ event.start_time }} to {{ event.end_time }}</p>
         {% else %}
           <p>No events.</p>
         {% endfor %}
@@ -42,13 +92,14 @@
   </tbody>
 </table>
     {% endcall %}
+{% endfor %}
+{% endif %}
 
     {% call card("Calendar Legend") %}
 <ul>
-  <li>Work Shift</li>
-  <li>Meeting</li>
-  <li>On-Call</li>
-  <li>Out of Office</li>
+  {% for event_type, badge in badges.items() %}
+  <li><span class="badge {{ badge }}">{{ event_type }}</span></li>
+  {% endfor %}
 </ul>
     {% endcall %}
 {% endblock %}

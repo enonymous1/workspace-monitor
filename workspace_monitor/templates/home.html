@@ -5,9 +5,11 @@
 <h1>Welcome, {{ user.full_name }}!</h1>
 <p>Status: Logged in as {{ user.role.value }}</p>
 <div class="row">
-  {{ widget_card("Users visible", users, "bi-people", "primary") }}
-  {{ widget_card("Attendance records", attendance_records, "bi-clock", "success") }}
-  {{ widget_card("Mileage entries pending", pending_mileage, "bi-car-front", "warning") }}
+  {# The Users page is Admin-only, so only Admins get that card's
+     link — anyone else would land on a 403. #}
+  {{ widget_card("Users visible", users, "bi-people", "primary", url_for('users.users') if user.role.value == 'Admin' else none) }}
+  {{ widget_card("Attendance records", attendance_records, "bi-clock", "success", url_for('attendance.attendance')) }}
+  {{ widget_card("Mileage entries pending", pending_mileage, "bi-car-front", "warning", url_for('mileage.mileage')) }}
 </div>
 <p>Use the sidebar for Attendance, Schedule, Mileage, Directory, and Distance Calculator.</p>
 {% endblock %}
