@@ -90,6 +90,7 @@ def test_freeze_schedule_views_are_separate_pages(tmp_path, monkeypatch):
     assert 'href="schedule.html"' in fortnight
     month = (out_dir / "schedule-month.html").read_text(encoding="utf-8")
     assert "month-grid" in month
+    assert "Jane Doe" in month
     assert 'href="schedule.html"' in month
     lst = (out_dir / "schedule-list.html").read_text(encoding="utf-8")
     assert "Events " in lst

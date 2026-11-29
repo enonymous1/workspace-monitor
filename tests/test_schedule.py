@@ -82,6 +82,52 @@ def test_list_is_flat_and_chronological(client):
     assert "Previous 30 days" in html and "Next 30 days" in html
 
 
+def test_events_show_person_name_not_bare_email(client):
+    """The person is the event's identity: full name, bold, with
+    their map-pin colour dot. The email wrapped mid-word in the
+    narrow day-cards and said nothing at a glance; type is
+    already carried by the badge colour, so it stays as-is."""
+    from workspace_monitor.database import DEMO_USERS
+    from workspace_monitor.user_colors import build_user_colors
+
+    login(client)
+    expected = build_user_colors([email for email, *_ in DEMO_USERS])
+    for view in ("week", "fortnight", "month", "list"):
+        html = _html(client, f"/schedule?view={view}")
+        assert "Jane Doe" in html
+        assert "John Smith" in html
+    # The name is bold and the dot carries the user's colour in
+    # the kanban and list views. Month badges show the name as
+    # plain text inside the badge — no dot there, the name
+    # already identifies the person.
+    for view in ("week", "fortnight", "list"):
+        html = _html(client, f"/schedule?view={view}")
+        assert ">Jane Doe</strong>" in html
+        assert expected["jane.doe@example.com"] in html
+    # Kanban names wrap between words, never mid-word.
+    week = _html(client, "/schedule?view=week")
+    assert '<strong class="event-name">Jane Doe</strong>' in week
+    # Kanban and month show the name, not the email, on the event
+    # itself (the filter dropdown still lists emails — that is
+    # the select, not an event).
+    week = _html(client, "/schedule?view=week")
+    kanban = re.search(r'<div class="schedule-kanban">(.*?)</div>\s*</div>', week, re.S)
+    assert kanban
+    assert "jane.doe@example.com" not in kanban.group(1)
+    month = _html(client, "/schedule?view=month")
+    grid = re.search(r'<table class="table table-bordered month-grid">(.*?)</table>', month, re.S)
+    assert grid
+    assert "Jane Doe" in grid.group(1)
+    assert "jane.doe@example.com" not in grid.group(1)
+    # List keeps the email, as muted second line under the name.
+    lst = _html(client, "/schedule?view=list")
+    assert ">Jane Doe</strong><br>" in lst
+    assert "jane.doe@example.com" in lst
+    # The same user keeps the same colour on the schedule and
+    # on the attendance map.
+    assert expected["admin@example.com"] != expected["jane.doe@example.com"]
+
+
 def test_invalid_view_falls_back_to_week(client):
     login(client)
     html = _html(client, "/schedule?view=banana")

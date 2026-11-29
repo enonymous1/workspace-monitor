@@ -20,7 +20,6 @@ legend entry.
 
 from __future__ import annotations
 
-import colorsys
 import sqlite3
 from datetime import datetime, timezone
 
@@ -29,6 +28,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from workspace_monitor.auth import is_privileged
 from workspace_monitor.database import get_db_connection
 from workspace_monitor.helpers import get_current_user, login_required
+from workspace_monitor.user_colors import build_user_colors
 
 bp = Blueprint("attendance", __name__)
 
@@ -36,32 +36,9 @@ PAGE_SIZES = (10, 20, 50, 100)
 DEFAULT_PAGE_SIZE = 20
 MAX_MARKERS = 200
 
-
-# Twenty saturated colours, hues spaced by the golden angle so
-# neighbours are as distinct as possible, all dark enough to
-# read on the light map tiles in both themes. Users are coloured
-# by roster order (not by hash: a 10-colour hash palette gave
-# three demo users the same teal), so every user on the page
-# has their own pin, table dot and legend entry; colours only
-# repeat once the roster outgrows the palette.
-def _palette(count: int = 20) -> tuple[str, ...]:
-    return tuple(
-        "#%02x%02x%02x"
-        % tuple(
-            round(c * 255) for c in colorsys.hls_to_rgb((i * 0.618033988749895) % 1.0, 0.42, 0.72)
-        )
-        for i in range(count)
-    )
-
-
-PALETTE = _palette()
-
-
-def build_user_colors(emails) -> dict[str, str]:
-    """One palette colour per user, by sorted roster order."""
-    ordered = sorted(set(emails))
-    return {email: PALETTE[i % len(PALETTE)] for i, email in enumerate(ordered)}
-
+# build_user_colors is imported from user_colors (shared with
+# the schedule page, so one user keeps one colour everywhere),
+# not defined here.
 
 SORTS = {
     "newest": "a.clock_in_time DESC",

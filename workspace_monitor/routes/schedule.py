@@ -28,6 +28,7 @@ from flask import Blueprint, render_template, request, url_for
 from workspace_monitor.auth import is_privileged
 from workspace_monitor.database import get_db_connection
 from workspace_monitor.helpers import get_current_user, login_required
+from workspace_monitor.user_colors import build_user_colors
 
 bp = Blueprint("schedule", __name__)
 
@@ -111,38 +112,53 @@ def schedule():
     if is_privileged(user["role"]):
         if selected_users:
             placeholders = ",".join(["?"] * len(selected_users))
-            conditions.append(f"user_email IN ({placeholders})")
+            conditions.append(f"s.user_email IN ({placeholders})")
             params.extend(selected_users)
     else:
-        conditions.append("user_email = ?")
+        conditions.append("s.user_email = ?")
         params.append(user["email"])
     # Every view constrains to its displayed range; explicit
     # start/end filters narrow it further.
-    conditions.append("start_time >= ?")
+    conditions.append("s.start_time >= ?")
     params.append(f"{range_start.isoformat()} 00:00:00")
-    conditions.append("end_time <= ?")
+    conditions.append("s.end_time <= ?")
     params.append(f"{range_end.isoformat()} 23:59:59")
     if start_filter:
-        conditions.append("start_time >= ?")
+        conditions.append("s.start_time >= ?")
         params.append(f"{start_filter} 00:00:00")
     if end_filter:
-        conditions.append("end_time <= ?")
+        conditions.append("s.end_time <= ?")
         params.append(f"{end_filter} 23:59:59")
     where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
     conn = get_db_connection()
     try:
         rows = conn.execute(
-            f"SELECT * FROM schedule {where} ORDER BY start_time ASC LIMIT 500", params
+            "SELECT s.*, u.full_name FROM schedule s"
+            f" LEFT JOIN users u ON u.email = s.user_email {where}"
+            " ORDER BY s.start_time ASC LIMIT 500",
+            params,
         ).fetchall()
         all_users = (
             conn.execute("SELECT email, full_name FROM users ORDER BY full_name").fetchall()
             if is_privileged(user["role"])
             else []
         )
+        # Colours come from the full roster order, so a user's
+        # schedule colour matches their attendance map pin.
+        # The roster list itself is never rendered for Standard
+        # users — only their own events' colours are.
+        roster_emails = [row[0] for row in conn.execute("SELECT email FROM users").fetchall()]
     finally:
         conn.close()
 
+    user_colors = build_user_colors(roster_emails)
     events = [dict(r) for r in rows]
+    for event in events:
+        # The name is the event's identity: full name, bold, with
+        # the user's colour dot. The email wrapped mid-word in the
+        # narrow day-cards and said nothing at a glance.
+        event["display_name"] = event.get("full_name") or event["user_email"]
+        event["color"] = user_colors[event["user_email"]]
     by_day: dict[str, list[dict]] = {}
     for event in events:
         by_day.setdefault(event["start_time"][:10], []).append(event)

@@ -1,5 +1,20 @@
 # Changelog
 
+## 3.4.2 — 2026-11-29
+
+### Changed
+
+- **Schedule events show the person, not a bare email:** each
+  event now leads with the person's full name, bold, with
+  their per-user colour dot — the same colour as their
+  attendance map pin, from the same roster-order palette
+  (now shared code in `workspace_monitor/user_colors.py`).
+  The email wrapped mid-word in the narrow day-cards and
+  said nothing at a glance. List keeps the email as a muted
+  second line under the name; month badges show the name on
+  its own line under the time and title. The type badges are
+  unchanged — their colour still carries the kind of work.
+
 ## 3.4.1 — 2026-11-29
 
 ### Fixed

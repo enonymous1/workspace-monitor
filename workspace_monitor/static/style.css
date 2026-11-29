@@ -82,6 +82,13 @@ main h1 {
 .schedule-kanban .day-card {
   margin-bottom: 0;
 }
+/* Names wrap between words, never mid-word: "System
+   Administrato r" was the same unreadable break the bare
+   emails had. A long surname takes its own line instead. */
+.day-card .event-name {
+  overflow-wrap: normal;
+  word-break: normal;
+}
 
 /* Month-grid calendar: equal-width day columns, cells aligned
    to the top so event badges stack from the day number down. */
