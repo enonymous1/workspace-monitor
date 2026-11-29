@@ -97,6 +97,53 @@ BANNER = (
 )
 
 
+# The Pages freeze cannot submit the user filter (there is no
+# server), so the frozen schedule pages filter in the browser
+# instead: every event carries data-user-email, and this script
+# hides the ones that do not match the selection (all shown when
+# none is picked). It only runs where the filter select exists.
+FREEZE_FILTER_SCRIPT = """<script>
+(function () {
+  var select = document.querySelector('select[name="user_emails"]');
+  if (!select) return;
+  function applyFilter() {
+    var chosen = Array.prototype.map.call(
+      select.selectedOptions, function (o) { return o.value; });
+    document.querySelectorAll('[data-user-email]').forEach(function (el) {
+      // setProperty with 'important': the month badges carry
+      // Bootstrap's .d-block (display: block !important),
+      // which beats a plain inline display: none.
+      if (!chosen.length
+        || chosen.indexOf(el.getAttribute('data-user-email')) !== -1) {
+        el.style.removeProperty('display');
+      } else {
+        el.style.setProperty('display', 'none', 'important');
+      }
+    });
+    document.querySelectorAll('.day-card .card-body').forEach(function (body) {
+      var events = body.querySelectorAll('[data-user-email]');
+      if (!events.length) return;
+      var anyVisible = Array.prototype.some.call(events, function (el) {
+        return el.style.display !== 'none';
+      });
+      var note = body.querySelector('.freeze-no-events');
+      if (!anyVisible && !note) {
+        note = document.createElement('p');
+        note.className = 'text-muted mb-0 freeze-no-events';
+        note.textContent = 'No events.';
+        body.appendChild(note);
+      } else if (anyVisible && note) {
+        note.remove();
+      }
+    });
+  }
+  select.addEventListener('change', applyFilter);
+  var form = select.closest('form');
+  if (form) form.addEventListener('submit', function (e) { applyFilter(); });
+})();
+</script>"""
+
+
 def rewrite_html(html: str) -> str:
     """Rewrite absolute Flask URLs to flat relative freeze URLs,
     disable forms, and inject the static-demo banner."""
@@ -133,6 +180,10 @@ def rewrite_html(html: str) -> str:
     html = re.sub(r'href="/[^"]*"', 'href="#"', html)
     html = re.sub(r'action="/[^"]*"', 'action="#"', html)
     html = re.sub(r"<body([^>]*)>", r"<body\1>" + BANNER, html, count=1)
+    # Frozen schedule pages filter in the browser (see above);
+    # other pages have no user select and get no script.
+    if 'name="user_emails"' in html:
+        html = html.replace("</body>", FREEZE_FILTER_SCRIPT + "</body>", 1)
     leftover = re.findall(r'(?:href|action|src)="/(?!static)', html)
     if leftover:
         raise RuntimeError(f"Unrewritten internal links remain: {leftover}")

@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.4.3 — 2026-11-29
+
+### Fixed
+
+- **Filter users did nothing on the Pages site:** the freeze
+  disables form submission (there is no server), so Show
+  never ran. The frozen schedule pages now filter in the
+  browser: every event carries `data-user-email` and an
+  injected script hides the ones that do not match the
+  selection, applying on selection change and on Show. The
+  live app was never broken — its filter runs server-side
+  (verified: Jane-only drops Monday from 8 events to 2).
+
+### Changed
+
+- **Kanban pills show the shift, not the type:** the Work /
+  Meeting / On-Call words are dropped from the week and
+  2-week pills and the pill text is the shift title
+  (Regular Shift, Project Sync, Weekend Support), coloured
+  by type like the month badges. The time range stays on the
+  line below; the full range is the pill's tooltip. The
+  Calendar Legend card still explains the colours.
+- **Previous / Next are buttons now** (`btn-outline-secondary`)
+  instead of plain text links.
+
 ## 3.4.2 — 2026-11-29
 
 ### Changed

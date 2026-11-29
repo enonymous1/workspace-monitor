@@ -95,6 +95,19 @@ def test_freeze_schedule_views_are_separate_pages(tmp_path, monkeypatch):
     lst = (out_dir / "schedule-list.html").read_text(encoding="utf-8")
     assert "Events " in lst
     assert 'href="schedule.html"' in lst
+    # The frozen schedule pages filter in the browser (no server
+    # to submit to): every event carries data-user-email and the
+    # injected script hides non-matching ones on selection.
+    assert 'data-user-email="jane.doe@example.com"' in week
+    assert "applyFilter" in week
+    # Hiding uses setProperty(..., 'important'): the month badges
+    # carry Bootstrap's .d-block, which beats a plain inline
+    # display: none.
+    assert "setProperty('display', 'none', 'important')" in week
+    assert "applyFilter" in fortnight and "applyFilter" in month and "applyFilter" in lst
+    # Pages without the user select get no script.
+    index = (out_dir / "index.html").read_text(encoding="utf-8")
+    assert "applyFilter" not in index
 
 
 def test_freeze_home_shows_demo_data(tmp_path, monkeypatch):

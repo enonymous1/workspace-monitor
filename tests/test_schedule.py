@@ -107,18 +107,25 @@ def test_events_show_person_name_not_bare_email(client):
     # Kanban names wrap between words, never mid-word.
     week = _html(client, "/schedule?view=week")
     assert '<strong class="event-name">Jane Doe</strong>' in week
-    # Kanban and month show the name, not the email, on the event
-    # itself (the filter dropdown still lists emails — that is
-    # the select, not an event).
-    week = _html(client, "/schedule?view=week")
-    kanban = re.search(r'<div class="schedule-kanban">(.*?)</div>\s*</div>', week, re.S)
-    assert kanban
-    assert "jane.doe@example.com" not in kanban.group(1)
+    # Kanban events show the name, not the email, as visible
+    # text (the filter dropdown still lists emails — that is
+    # the select, not an event). Event blocks are <p> elements
+    # with no nested <p>, so they scope exactly; the old
+    # schedule-kanban div extraction stopped at the first
+    # day-card and proved nothing. Tags are stripped first, so
+    # the data-user-email attribute the freeze filter matches
+    # on does not count as visible text.
+    blocks = re.findall(r'<p class="mb-2"[^>]*>(.*?)</p>', week, re.S)
+    assert blocks
+    texts = [re.sub(r"<[^>]+>", "", block) for block in blocks]
+    assert all("jane.doe@example.com" not in text for text in texts)
+    assert any("Jane Doe" in text for text in texts)
     month = _html(client, "/schedule?view=month")
     grid = re.search(r'<table class="table table-bordered month-grid">(.*?)</table>', month, re.S)
     assert grid
-    assert "Jane Doe" in grid.group(1)
-    assert "jane.doe@example.com" not in grid.group(1)
+    grid_text = re.sub(r"<[^>]+>", "", grid.group(1))
+    assert "Jane Doe" in grid_text
+    assert "jane.doe@example.com" not in grid_text
     # List keeps the email, as muted second line under the name.
     lst = _html(client, "/schedule?view=list")
     assert ">Jane Doe</strong><br>" in lst
@@ -126,6 +133,62 @@ def test_events_show_person_name_not_bare_email(client):
     # The same user keeps the same colour on the schedule and
     # on the attendance map.
     assert expected["admin@example.com"] != expected["jane.doe@example.com"]
+
+
+def test_kanban_pill_text_is_the_shift_not_the_type(client):
+    """The pill's colour is the type (same as the month badges):
+    the legend words Work / Meeting / On-Call are dropped from
+    the kanban pills and the pill text is the shift itself.
+    The time range stays on the line below the pill."""
+    login(client)
+    week = _html(client, "/schedule?view=week")
+    # Badge texts on the week page: the kanban pills plus the
+    # legend card's one entry per type. If the pills still
+    # carried the type, Work / Meeting / On-Call would appear
+    # once per event, not once (the legend) each.
+    badges = re.findall(r'<span class="badge[^>]*>([^<]+)</span>', week)
+    for shift in ("Regular Shift", "Project Sync", "Weekend Support"):
+        assert shift in badges
+    for legend_word in ("Work", "Meeting", "On-Call", "Out of Office"):
+        assert badges.count(legend_word) == 1, legend_word
+    # The pills carry the type colour: blue shift, green sync,
+    # amber weekend support.
+    assert re.search(
+        r'<span class="badge bg-primary d-block text-start text-wrap mt-1"[^>]*>Regular Shift</span>',
+        week,
+    )
+    assert re.search(
+        r'<span class="badge bg-success d-block text-start text-wrap mt-1"[^>]*>Project Sync</span>',
+        week,
+    )
+    assert re.search(
+        r'<span class="badge bg-warning text-dark d-block text-start text-wrap mt-1"[^>]*>Weekend Support</span>',
+        week,
+    )
+    # The time range stays on the line below the pill.
+    blocks = re.findall(r'<p class="mb-2"[^>]*>(.*?)</p>', week, re.S)
+    assert blocks
+    assert any("09:00–17:00" in block for block in blocks)
+    assert any("11:00–12:00" in block for block in blocks)
+    # The legend card still explains the colours.
+    assert "Calendar Legend" in week
+
+
+def test_schedule_events_carry_user_email_for_freeze_filter(client):
+    """Every event carries data-user-email, which the frozen
+    site's in-browser filter matches on (the live app filters
+    server-side and ignores the attribute)."""
+    login(client)
+    for view in ("week", "fortnight", "month", "list"):
+        html = _html(client, f"/schedule?view={view}")
+        assert html.count('data-user-email="jane.doe@example.com"') > 0, view
+
+
+def test_prev_next_are_buttons(client):
+    login(client)
+    html = _html(client, "/schedule?view=week")
+    assert html.count('class="btn btn-outline-secondary" href="/schedule?view=week') == 2
+    assert "Previous week" in html and "Next week" in html
 
 
 def test_invalid_view_falls_back_to_week(client):

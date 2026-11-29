@@ -25,8 +25,8 @@
   </label>
   {% endif %}
   <button type="submit" class="btn btn-primary">Show</button>
-  <a href="{{ prev_url }}">{{ prev_label }}</a>
-  <a href="{{ next_url }}">{{ next_label }}</a>
+  <a class="btn btn-outline-secondary" href="{{ prev_url }}">{{ prev_label }}</a>
+  <a class="btn btn-outline-secondary" href="{{ next_url }}">{{ next_label }}</a>
 </form>
 
     {% endcall %}
@@ -41,7 +41,7 @@
       <td class="{% if not day.in_month %}text-muted bg-light-subtle{% endif %}{% if day.date.isoformat() == today_iso %} table-primary{% endif %}">
         <strong>{{ day.date.day }}</strong>
         {% for event in day.events %}
-          <span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }} d-block text-start text-wrap mt-1" title="{{ event.event_title }} — {{ event.display_name }} — {{ event.start_time }} to {{ event.end_time }}">{{ event.start_time[11:16] }} {{ event.event_title }}<br><span class="fw-normal">{{ event.display_name }}</span></span>
+          <span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }} d-block text-start text-wrap mt-1" data-user-email="{{ event.user_email }}" title="{{ event.event_title }} — {{ event.display_name }} — {{ event.start_time }} to {{ event.end_time }}">{{ event.start_time[11:16] }} {{ event.event_title }}<br><span class="fw-normal">{{ event.display_name }}</span></span>
         {% endfor %}
       </td>
     {% endfor %}
@@ -57,7 +57,7 @@
   <thead><tr><th>Date</th><th>Time</th><th>Event</th><th>User</th><th>Type</th></tr></thead>
   <tbody>
   {% for event in events %}
-    <tr>
+    <tr data-user-email="{{ event.user_email }}">
       <td>{{ event.start_time[:10] }}</td>
       <td>{{ event.start_time[11:16] }}–{{ event.end_time[11:16] }}</td>
       <td>{{ event.event_title }}</td>
@@ -83,7 +83,11 @@
     <div class="card-header py-2"><strong>{{ day.date.strftime('%a %Y-%m-%d') }}</strong></div>
     <div class="card-body p-2">
       {% for event in day.events %}
-        <p class="mb-2"><span class="user-dot" style="background-color: {{ event.color }};"></span><strong class="event-name">{{ event.display_name }}</strong><br><span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }}">{{ event.event_type }}</span> {{ event.event_title }}<br><span class="text-muted">{{ event.start_time[11:16] }}–{{ event.end_time[11:16] }}</span></p>
+        {# The pill's colour is the type (same as the month badges)
+           — the legend text (Work / Meeting / On-Call) is dropped
+           and the pill text is the shift itself. The time range
+           stays on the line below; the full range is the tooltip. #}
+        <p class="mb-2" data-user-email="{{ event.user_email }}"><span class="user-dot" style="background-color: {{ event.color }};"></span><strong class="event-name">{{ event.display_name }}</strong><br><span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }} d-block text-start text-wrap mt-1" title="{{ event.event_title }} — {{ event.display_name }} — {{ event.start_time }} to {{ event.end_time }}">{{ event.event_title }}</span><span class="text-muted">{{ event.start_time[11:16] }}–{{ event.end_time[11:16] }}</span></p>
       {% else %}
         <p class="text-muted mb-0">No events.</p>
       {% endfor %}
