@@ -26,7 +26,7 @@ python -m http.server --directory freeze-site 8000
 ## Features
 
 - **Home dashboard** — real `COUNT(*)` totals (users visible, attendance records, pending mileage), not capped list lengths.
-- **Attendance** — clock in/out with browser geolocation, history table, and a Leaflet map of clock-in locations. Clock-in is atomic: at most one open shift per user, enforced by a partial unique index as well as a pre-check.
+- **Attendance** — clock in/out with browser geolocation, history table, and a Leaflet map of clock-in locations. Clock-in is atomic: at most one open shift per user, enforced by a partial unique index as well as a pre-check. The records table is searchable (name, email, location) and filterable by user (Admin/Supervisor) and open/closed status, sortable, with a 10/20/50/100 page size and load more. Map pins are colour-coded per user, with a legend and matching dots in the table.
 - **Schedule** — server-rendered week view (Monday–Sunday, previous/next week, user filter for privileged users, optional start/end filters). Read-only: there is no create, edit, or delete yet.
 - **Mileage** — manual entry, CSV/Excel bulk upload, and CSV export. Bulk upload validates all rows first, then inserts in one transaction — a bad row rejects the whole file, nothing is half-imported. New entries are always `pending`; `status` is never accepted from a form.
 - **Directory** — searchable contacts. Admins may create/delete any contact; other users may only create/delete their own. Supervisors see all contacts but cannot manage others'.
@@ -155,7 +155,7 @@ ruff format --check workspace_monitor tests scripts run_app.py
 python -m pytest -q
 ```
 
-Tests use a throwaway Flask app and database per test (31 tests): login/logout, role visibility, clock-in/out and double clock-in, mileage attribution and all-or-nothing bulk upload, directory permissions, distance caching (with mocked Nominatim/OSRM), CSRF, rate limiting, suspension, seed counts, the freeze build, and version agreement. CI runs the same gates on Python 3.11 and 3.12, plus a freeze check.
+Tests use a throwaway Flask app and database per test (38 tests): login/logout, role visibility, clock-in/out and double clock-in, mileage attribution and all-or-nothing bulk upload, directory permissions, distance caching (with mocked Nominatim/OSRM), CSRF, rate limiting, suspension, seed counts, the freeze build, and version agreement. CI runs the same gates on Python 3.11 and 3.12, plus a freeze check.
 
 ## Known limitations
 

@@ -50,3 +50,13 @@ main h1 {
 #map {
   z-index: 0;
 }
+
+/* Per-user colour dot: same colour as the user's map pin
+   (attendance table and map legend). */
+.user-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 0.35rem;
+}

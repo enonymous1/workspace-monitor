@@ -8,6 +8,13 @@ name: Pages freeze
 # Settings → Pages → Build and deployment → Source: GitHub
 # Actions. The published URL is
 # https://enonymous1.github.io/workspace-monitor/
+#
+# Build and deploy are separate jobs (standing rule): a single
+# job that uploads the artifact and deploys it in the same job
+# hits the "Found 0 artifact(s)" transient, and re-running a
+# failed deploy re-uploads a second github-pages artifact,
+# which deploy-pages refuses. With the split, a failed deploy
+# can just be re-run on its own.
 on:
   push:
     branches: [main]
@@ -23,14 +30,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  freeze:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install dependencies
@@ -39,10 +43,19 @@ jobs:
           pip install -e .
       - name: Build freeze
         run: python scripts/freeze.py --out freeze-site
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: freeze-site
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

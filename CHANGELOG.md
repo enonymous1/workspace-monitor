@@ -1,5 +1,41 @@
 # Changelog
 
+## 3.3.0 — 2026-11-29
+
+### Added
+
+- **Attendance records are filterable:** search by name, email
+  or location, filter by user (Admin/Supervisor only —
+  Standard users always see only their own rows) and by
+  open/closed status, sort by newest/oldest, user A–Z or
+  location A–Z, page size 10/20/50/100 (default 20), and a
+  server-side "Load more" with a "Showing X of Y records"
+  count.
+- **Per-user map pins:** each user gets one colour from a
+  20-colour palette by roster order, used for their Leaflet
+  pin, their table dot and their legend entry, so pins are
+  distinguishable at a glance. (A first attempt coloured by
+  email hash and gave three demo users the same teal.)
+
+### Changed
+
+- **Clock In / Out buttons:** they now share one toolbar —
+  Clock In (green), Use my location (outline), Clock Out
+  (red) — via the HTML `form` attribute, so Clock Out no
+  longer lands alone on a second line. Each button is
+  disabled when it does not apply (Clock In while clocked
+  in, Clock Out while not), and the card states plainly
+  whether you are clocked in.
+- **Pages workflow is split** into build and deploy jobs, per
+  the standing rule: a single job that uploads and deploys
+  hits the "Found 0 artifact(s)" transient, and re-running a
+  failed deploy re-uploads a second artifact that
+  deploy-pages refuses. Actions bumped to current majors
+  (checkout v7, setup-python v7, configure-pages v6,
+  upload-pages-artifact v5, deploy-pages v5; CI likewise
+  checkout v7 / setup-python v7). All five tags verified
+  against the real action repos before shipping.
+
 ## 3.2.1 — 2026-11-06
 
 ### Fixed
