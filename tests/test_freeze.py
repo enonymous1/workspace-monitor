@@ -23,6 +23,9 @@ def test_freeze_builds_resolvable_site(tmp_path, monkeypatch):
         "login.html",
         "attendance.html",
         "schedule.html",
+        "schedule-fortnight.html",
+        "schedule-month.html",
+        "schedule-list.html",
         "mileage.html",
         "directory.html",
         "distance.html",
@@ -64,6 +67,33 @@ def test_stacked_cards_have_vertical_spacing():
     match = re.search(r"\.card\s*\{[^}]*margin-bottom:\s*([^;]+);", css)
     assert match, "no .card margin-bottom in style.css"
     assert match.group(1).strip() not in ("0", "0px"), "card gap is zero"
+
+
+def test_freeze_schedule_views_are_separate_pages(tmp_path, monkeypatch):
+    """The view pills must link to real frozen files, not back to
+    schedule.html: the old query-string strip collapsed every
+    schedule link to the week view and the pills did nothing."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+    week = (out_dir / "schedule.html").read_text(encoding="utf-8")
+    assert 'href="schedule-fortnight.html"' in week
+    assert 'href="schedule-month.html"' in week
+    assert 'href="schedule-list.html"' in week
+    assert "schedule-kanban" in week
+    fortnight = (out_dir / "schedule-fortnight.html").read_text(encoding="utf-8")
+    assert fortnight.count('class="card day-card h-100"') == 14
+    assert 'href="schedule.html"' in fortnight
+    month = (out_dir / "schedule-month.html").read_text(encoding="utf-8")
+    assert "month-grid" in month
+    assert 'href="schedule.html"' in month
+    lst = (out_dir / "schedule-list.html").read_text(encoding="utf-8")
+    assert "Events " in lst
+    assert 'href="schedule.html"' in lst
 
 
 def test_freeze_home_shows_demo_data(tmp_path, monkeypatch):

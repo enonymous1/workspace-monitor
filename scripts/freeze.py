@@ -42,11 +42,18 @@ import tempfile
 from pathlib import Path
 
 # (route, output file)
+# Schedule is frozen once per view: the view switcher is a set
+# of real links, so each view needs its own file — a single
+# schedule.html with the query string stripped made every pill
+# point at the same page and clicking did nothing.
 PAGES = [
     ("/login", "login.html"),
     ("/", "index.html"),
     ("/attendance", "attendance.html"),
     ("/schedule", "schedule.html"),
+    ("/schedule?view=fortnight", "schedule-fortnight.html"),
+    ("/schedule?view=month", "schedule-month.html"),
+    ("/schedule?view=list", "schedule-list.html"),
     ("/mileage", "mileage.html"),
     ("/directory", "directory.html"),
     ("/distance", "distance.html"),
@@ -95,8 +102,20 @@ def rewrite_html(html: str) -> str:
     disable forms, and inject the static-demo banner."""
     # Forms cannot submit on Pages: disable them, banner explains why.
     html = html.replace("<form", '<form onsubmit="return false;"')
-    # Query-string links (schedule week nav, mileage filter) point
-    # at the frozen page for that view; only the default view is frozen.
+    # Schedule view links (week / fortnight / month / list, plus
+    # prev/next in the same view) point at their frozen file.
+    # Jinja escapes the & in the query string to &amp;, so both
+    # forms must be matched. This runs before the generic
+    # query-string strip below, which used to collapse every
+    # schedule link to schedule.html and made the pills do nothing.
+    html = re.sub(
+        r'href="/schedule\?view=(fortnight|month|list)(?:&amp;|&)[^"]*"',
+        r'href="schedule-\1.html"',
+        html,
+    )
+    html = re.sub(r'href="/schedule\?view=week(?:&amp;|&)[^"]*"', 'href="schedule.html"', html)
+    # Other query-string links (mileage filter, schedule week nav
+    # without a view) point at the frozen page for that view.
     html = re.sub(
         r'href="(/schedule|/mileage|/directory|/attendance)(\?[^"]*)?"', r'href="\1"', html
     )

@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.4.1 — 2026-11-29
+
+### Fixed
+
+- **Schedule view pills did nothing on the Pages freeze:**
+  the freeze stripped every schedule link's query string, so
+  all four pills pointed at `schedule.html` (the week view).
+  The freeze now builds all four views as separate files
+  (`schedule.html`, `schedule-fortnight.html`,
+  `schedule-month.html`, `schedule-list.html`) and the
+  switcher and previous/next links point at the right file.
+
+### Changed
+
+- **Week and 2 weeks are kanban boards now:** one card per
+  day, seven across (two rows for 2 weeks), wrapping sooner
+  on narrower screens. The flat chronological table is the
+  List view, which is what that layout always was. Month is
+  unchanged (a real calendar grid).
+
 ## 3.4.0 — 2026-11-29
 
 ### Added

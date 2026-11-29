@@ -12,9 +12,13 @@ def _html(client, path="/schedule"):
     return client.get(path).get_data(as_text=True)
 
 
-def _day_rows(html):
-    # Day rows are the only rows whose first cell is "Mon 2026-11-23".
-    return re.findall(r"<td>(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{4}-\d{2}-\d{2}</td>", html)
+def _day_cards(html):
+    # Kanban day cards: one per day, header "Mon 2026-11-23".
+    return re.findall(
+        r'<div class="card day-card h-100">.*?<strong>(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{4}-\d{2}-\d{2}</strong>',
+        html,
+        re.S,
+    )
 
 
 def _week_cards(html):
@@ -25,7 +29,9 @@ def test_default_view_is_week(client):
     login(client)
     html = _html(client)
     assert "Week of" in html
-    assert len(_day_rows(html)) == 7
+    # Kanban: 7 day-cards in one board, not 7 table rows.
+    assert len(_day_cards(html)) == 7
+    assert "schedule-kanban" in html
     assert len(_week_cards(html)) == 1
     # The switcher offers all four views, week active.
     for label in ("Week", "2 weeks", "Month", "List"):
@@ -33,10 +39,10 @@ def test_default_view_is_week(client):
     assert 'nav-link active" href="/schedule?view=week' in html
 
 
-def test_fortnight_is_two_week_tables(client):
+def test_fortnight_is_two_rows_of_seven_day_cards(client):
     login(client)
     html = _html(client, "/schedule?view=fortnight")
-    assert len(_day_rows(html)) == 14
+    assert len(_day_cards(html)) == 14
     cards = _week_cards(html)
     assert len(cards) == 2
     assert (date.fromisoformat(cards[1]) - date.fromisoformat(cards[0])).days == 7
@@ -79,7 +85,7 @@ def test_list_is_flat_and_chronological(client):
 def test_invalid_view_falls_back_to_week(client):
     login(client)
     html = _html(client, "/schedule?view=banana")
-    assert len(_day_rows(html)) == 7
+    assert len(_day_cards(html)) == 7
     assert 'nav-link active" href="/schedule?view=week' in html
 
 

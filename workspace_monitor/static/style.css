@@ -51,6 +51,38 @@ main h1 {
   z-index: 0;
 }
 
+/* Schedule kanban (week / 2 weeks): seven day-cards across,
+   wrapping to a second row for the fortnight. Seven across is
+   the point of the board, so it holds down to a narrow screen
+   (the sidebar takes ~230px; at 1280px wide the cards are
+   ~140px each and the emails just fit) and only wraps below
+   that (4, then 2, then 1 across). */
+.schedule-kanban {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+@media (max-width: 900px) {
+  .schedule-kanban {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 650px) {
+  .schedule-kanban {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .schedule-kanban {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* Day-cards sit inside the outer week card: they must not add
+   their own bottom margin, the grid gap handles spacing. */
+.schedule-kanban .day-card {
+  margin-bottom: 0;
+}
+
 /* Month-grid calendar: equal-width day columns, cells aligned
    to the top so event badges stack from the day number down. */
 .month-grid th,

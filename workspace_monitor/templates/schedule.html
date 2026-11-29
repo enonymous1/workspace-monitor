@@ -72,25 +72,25 @@
 {% endif %}
     {% endcall %}
 {% else %}
+{# Week and 2 weeks are a kanban board: one card per day, seven
+   across (two rows for 2 weeks). The flat chronological table
+   is the List view, not this one. #}
 {% for week in weeks %}
     {% call card("Week of " ~ week[0].date.isoformat()) %}
-<table class="table table-striped table-hover">
-  <thead><tr><th>Day</th><th>Events</th></tr></thead>
-  <tbody>
+<div class="schedule-kanban">
   {% for day in week %}
-    <tr>
-      <td>{{ day.date.strftime('%a %Y-%m-%d') }}</td>
-      <td>
-        {% for event in day.events %}
-          <p><span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }}">{{ event.event_type }}</span> <strong>{{ event.event_title }}</strong> — {{ event.user_email }} — {{ event.start_time }} to {{ event.end_time }}</p>
-        {% else %}
-          <p>No events.</p>
-        {% endfor %}
-      </td>
-    </tr>
+  <div class="card day-card h-100">
+    <div class="card-header py-2"><strong>{{ day.date.strftime('%a %Y-%m-%d') }}</strong></div>
+    <div class="card-body p-2">
+      {% for event in day.events %}
+        <p class="mb-2"><span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }}">{{ event.event_type }}</span><br><strong>{{ event.event_title }}</strong><br>{{ event.user_email }}<br><span class="text-muted">{{ event.start_time[11:16] }}–{{ event.end_time[11:16] }}</span></p>
+      {% else %}
+        <p class="text-muted mb-0">No events.</p>
+      {% endfor %}
+    </div>
+  </div>
   {% endfor %}
-  </tbody>
-</table>
+</div>
     {% endcall %}
 {% endfor %}
 {% endif %}
