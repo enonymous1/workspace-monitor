@@ -104,10 +104,38 @@
     {% call card("Clock-in map") %}
 <div id="map" style="height: 400px;"></div>
 <script>
-  var map = L.map('map').setView([38.3, -77.8], 8);
+  // The initial view, and the view the reset button restores.
+  var HOME_VIEW = {center: [38.3, -77.8], zoom: 8};
+  var map = L.map('map').setView(HOME_VIEW.center, HOME_VIEW.zoom);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19}).addTo(map);
+  // Home button (top left, under the zoom controls): restores the
+  // initial centre and zoom after the map has been panned or zoomed.
+  var HomeControl = L.Control.extend({
+    options: {position: 'topleft'},
+    onAdd: function (map) {
+      var container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+      var link = L.DomUtil.create('a', '', container);
+      link.href = '#';
+      link.title = 'Reset map view';
+      link.setAttribute('role', 'button');
+      link.innerHTML = '<i class="bi bi-house-fill"></i>';
+      L.DomEvent.disableClickPropagation(container);
+      L.DomEvent.on(link, 'click', function (e) {
+        L.DomEvent.preventDefault(e);
+        map.setView(HOME_VIEW.center, HOME_VIEW.zoom);
+      });
+      return container;
+    }
+  });
+  map.addControl(new HomeControl());
+  // Real map pins, not dots: a pin-shaped SVG coloured per user,
+  // served as a data URI so the freeze stays self-contained.
+  function pinIcon(color) {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 36"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 24 12 24s12-15 12-24C24 5.4 18.6 0 12 0z" fill="' + color + '"/><circle cx="12" cy="12" r="5" fill="#fff"/></svg>';
+    return L.icon({iconUrl: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), iconSize: [24, 36], iconAnchor: [12, 36], popupAnchor: [0, -34]});
+  }
   {% for m in markers %}
-  L.circleMarker([{{ m.lat }}, {{ m.lon }}], {color: "{{ m.color }}", fillColor: "{{ m.color }}", fillOpacity: 0.85, radius: 8, weight: 2}).addTo(map).bindPopup("<strong>{{ m.name }}</strong><br>{{ m.email }}<br>{{ m.time }} UTC");
+  L.marker([{{ m.lat }}, {{ m.lon }}], {icon: pinIcon("{{ m.color }}")}).addTo(map).bindPopup("<strong>{{ m.name }}</strong><br>{{ m.email }}<br>{{ m.time }} UTC");
   {% endfor %}
 </script>
 <div class="mt-3">

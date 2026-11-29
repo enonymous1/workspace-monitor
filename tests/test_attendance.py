@@ -131,9 +131,9 @@ def test_map_pins_coloured_per_user(client):
 
     login(client)
     html = _html(client, "/attendance?per_page=100")
-    assert "L.circleMarker" in html
-    assert "L.marker(" not in html
-    colours = set(re.findall(r'fillColor: "(#[0-9a-f]{6})"', html))
+    assert "L.marker(" in html
+    assert "L.circleMarker" not in html
+    colours = set(re.findall(r'pinIcon\("(#[0-9a-f]{6})"\)', html))
     assert len(colours) > 1, "every pin has the same colour"
     # Deterministic by roster order: every demo user gets a
     # different colour, and the admin's and Jane's differ.
@@ -146,3 +146,13 @@ def test_map_pins_coloured_per_user(client):
     assert "Each user has one pin colour." in html
     assert "Jane Doe (jane.doe@example.com)" in html
     assert 'class="user-dot"' in html
+
+
+def test_map_has_home_reset_button(client):
+    login(client)
+    html = _html(client, "/attendance?per_page=100")
+    assert "Reset map view" in html
+    assert "bi-house-fill" in html
+    # The reset restores the same view the map starts at.
+    assert "HOME_VIEW = {center: [38.3, -77.8], zoom: 8}" in html
+    assert "map.setView(HOME_VIEW.center, HOME_VIEW.zoom)" in html

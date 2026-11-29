@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.3.1 — 2026-11-29
+
+### Changed
+
+- **Map pins are pins again:** v3.3.0 drew per-user colours as
+  Leaflet circle dots, which read as dots rather than
+  locations. Markers are back to `L.marker` with a pin-shaped
+  SVG icon coloured per user (same 20-colour roster palette,
+  same legend and table dots). The SVG is a data URI, so the
+  Pages freeze stays self-contained with no extra assets.
+- **Map reset button:** a home button (top left, under the
+  zoom controls) restores the initial centre and zoom after
+  the map has been panned or zoomed.
+
 ## 3.3.0 — 2026-11-29
 
 ### Added
