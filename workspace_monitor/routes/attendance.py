@@ -123,10 +123,13 @@ def attendance():
             else []
         )
         # Colours come from the full roster order, so a user's pin
-        # colour is stable across filters and page loads. The list
-        # itself is never shown to Standard users — their legend
-        # and markers only ever contain their own rows.
-        roster_emails = [row[0] for row in conn.execute("SELECT email FROM users").fetchall()]
+        # colour is stable across filters and page loads; a stored
+        # users.color overrides the palette for that user only.
+        # The list itself is never shown to Standard users — their
+        # legend and markers only ever contain their own rows.
+        roster = conn.execute("SELECT email, color FROM users").fetchall()
+        roster_emails = [row[0] for row in roster]
+        color_overrides = {row[0]: row[1] for row in roster}
         open_shift = conn.execute(
             "SELECT id FROM attendance WHERE user_email = ? AND clock_out_time IS NULL",
             (user["email"],),
@@ -134,7 +137,7 @@ def attendance():
     finally:
         conn.close()
 
-    user_colors = build_user_colors(roster_emails)
+    user_colors = build_user_colors(roster_emails, color_overrides)
     markers = []
     legend: dict[str, dict] = {}
     for r in marker_rows:

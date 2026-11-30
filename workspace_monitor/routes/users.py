@@ -18,6 +18,7 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 from workspace_monitor.auth import Role, hash_password
 from workspace_monitor.database import get_db_connection
 from workspace_monitor.helpers import admin_required, get_current_user, login_required
+from workspace_monitor.user_colors import build_user_colors, is_valid_color
 
 bp = Blueprint("users", __name__)
 
@@ -29,12 +30,19 @@ def users():
     conn = get_db_connection()
     try:
         rows = conn.execute(
-            "SELECT email, full_name, department, title, role, is_suspended, last_login_time"
+            "SELECT email, full_name, department, title, role, is_suspended, last_login_time, color"
             " FROM users ORDER BY full_name ASC"
         ).fetchall()
+        roster = [(r["email"], r["color"]) for r in rows]
     finally:
         conn.close()
-    return render_template("users.html", user=get_current_user(), rows=[dict(r) for r in rows])
+    user_colors = build_user_colors([email for email, _ in roster], dict(roster))
+    return render_template(
+        "users.html",
+        user=get_current_user(),
+        rows=[dict(r) for r in rows],
+        user_colors=user_colors,
+    )
 
 
 @bp.route("/users/add", methods=["POST"])
@@ -114,6 +122,39 @@ def update_user():
         # (get_current_user re-reads the database every time).
         pass
     flash(f"User {email} updated.", "success")
+    return redirect(url_for("users.users"))
+
+
+@bp.route("/users/set-color", methods=["POST"])
+@login_required
+@admin_required
+def set_color():
+    """Assign or clear a user's colour. The stored colour
+    overrides the palette on the schedule and the attendance
+    map for that user only; clearing it restores the palette
+    colour. An invalid value is refused, never stored."""
+    email = request.form.get("email", "").strip()
+    action = request.form.get("action", "save")
+    color = request.form.get("color", "").strip()
+    conn = get_db_connection()
+    try:
+        row = conn.execute("SELECT email FROM users WHERE email = ?", (email,)).fetchone()
+        if not row:
+            flash("User not found.", "error")
+            return redirect(url_for("users.users"))
+        if action == "reset":
+            conn.execute("UPDATE users SET color = NULL WHERE email = ?", (email,))
+            conn.commit()
+            flash(f"Colour reset for {email} (palette default).", "success")
+            return redirect(url_for("users.users"))
+        if not is_valid_color(color):
+            flash("Colour must be a #rrggbb hex colour.", "error")
+            return redirect(url_for("users.users"))
+        conn.execute("UPDATE users SET color = ? WHERE email = ?", (color.lower(), email))
+        conn.commit()
+    finally:
+        conn.close()
+    flash(f"Colour set for {email}.", "success")
     return redirect(url_for("users.users"))
 
 

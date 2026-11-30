@@ -3,6 +3,7 @@
 {% block title %}Schedule — workspace-monitor{% endblock %}
 {% block content %}
 <h1>Workspace Schedule &amp; Calendar</h1>
+<div class="no-print">
     {% call card("Filters") %}
 <p>Read-only calendar. Events come from the seed data (or direct database edits); there is currently no create, edit, or delete.</p>
 
@@ -16,20 +17,30 @@
   <input type="hidden" name="view" value="{{ view }}">
   <label>{% if view == 'month' %}Month of{% else %}Week starting{% endif %} <input type="date" name="week_start" value="{{ anchor.isoformat() }}" class="form-control"></label>
   {% if all_users %}
-  <label>Filter users
-    <select name="user_emails" multiple class="form-select">
-      {% for u in all_users %}
-      <option value="{{ u.email }}" {% if u.email in selected_users %}selected{% endif %}>{{ u.full_name }} ({{ u.email }})</option>
-      {% endfor %}
-    </select>
-  </label>
+  {# Toggle chips, not a multi-select: click each person to add
+     or remove them, then Show. Bootstrap's btn-check pattern —
+     the checked chip fills in, and the dot is the user's colour. #}
+  <div class="mb-2">Filter users</div>
+  <div class="d-flex flex-wrap gap-2 mb-2">
+    {% for u in all_users %}
+    <input type="checkbox" class="btn-check" id="filter-user-{{ loop.index }}" name="user_emails" value="{{ u.email }}" {% if u.email in selected_users %}checked{% endif %} autocomplete="off">
+    <label class="btn btn-outline-secondary btn-sm" for="filter-user-{{ loop.index }}"><span class="user-dot" style="background-color: {{ user_colors[u.email] }};"></span>{{ u.full_name }}</label>
+    {% endfor %}
+  </div>
   {% endif %}
   <button type="submit" class="btn btn-primary">Show</button>
+  <a class="btn btn-outline-secondary" href="{{ clear_url }}">Clear</a>
   <a class="btn btn-outline-secondary" href="{{ prev_url }}">{{ prev_label }}</a>
   <a class="btn btn-outline-secondary" href="{{ next_url }}">{{ next_label }}</a>
 </form>
 
+<div class="mt-2">
+  <a class="btn btn-outline-secondary" href="{{ export_url }}">Export (.ics)</a>
+  <button type="button" class="btn btn-outline-secondary" onclick="window.print()">Print</button>
+</div>
+
     {% endcall %}
+</div>
 {% if view == 'month' %}
     {% call card(month_label) %}
 <table class="table table-bordered month-grid">

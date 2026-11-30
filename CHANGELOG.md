@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.5.0 — 2026-11-29
+
+### Added
+
+- **Multi-user filter chips:** the Schedule filter is now one
+  toggle chip per user (colour dot + name) instead of a
+  Ctrl+click multi-select box. Click each person to add or
+  remove them, then Show. The chips work on the frozen site
+  too, filtering in the browser as soon as you click one.
+- **Clear:** a Clear button next to Show drops the user
+  filter (and only the user filter) — on the frozen site it
+  reloads the page, which shows everyone again.
+- **Export (.ics):** an Export button downloads the current
+  schedule view as an .ics file — same view, anchor, and user
+  filter as the page, so filter to one person and send them
+  their calendar. The frozen site downloads the default
+  week's demo calendar (`schedule.ics`).
+- **Print:** a Print button prints the schedule with the
+  sidebar, header, footer, and filters hidden, black text on
+  white (dark-mode light text would vanish on paper), and
+  day-cards kept whole across pages. Print to PDF from the
+  browser for a PDF copy.
+- **Assignable user colours:** the Users tab has a Colour
+  column with a colour picker per user. The stored colour
+  overrides the palette for that user only — map pins,
+  schedule dots, and filter chips all follow it — and Reset
+  restores the palette colour. Stored as `users.color`
+  (added in place to existing databases).
+
 ## 3.4.3 — 2026-11-29
 
 ### Fixed

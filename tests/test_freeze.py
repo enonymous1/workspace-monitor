@@ -35,12 +35,15 @@ def test_freeze_builds_resolvable_site(tmp_path, monkeypatch):
         "classroom.html",
         "users.html",
         "mileage.csv",
+        "schedule.ics",
     }
     actual = {p.name for p in out_dir.iterdir() if p.is_file()}
     assert expected.issubset(actual)
     assert (out_dir / "static" / "style.css").exists()
 
-    for page in expected - {"mileage.csv"}:
+    # Only HTML pages carry the banner and links; the .csv and
+    # .ics are data files, not pages.
+    for page in expected - {"mileage.csv", "schedule.ics"}:
         html = (out_dir / page).read_text(encoding="utf-8")
         assert "Static demo freeze" in html
         # The banner must be a theme-aware Bootstrap alert, never a
@@ -108,6 +111,16 @@ def test_freeze_schedule_views_are_separate_pages(tmp_path, monkeypatch):
     # Pages without the user select get no script.
     index = (out_dir / "index.html").read_text(encoding="utf-8")
     assert "applyFilter" not in index
+    # The filter script follows the toggle chips, not the old
+    # multi-select, and the Export button downloads the frozen
+    # .ics (the default week's demo calendar).
+    assert 'input[name="user_emails"]' in week
+    assert 'href="schedule.ics"' in week
+    # Bytes, not read_text: text mode translates CRLF to LF.
+    ics = (out_dir / "schedule.ics").read_bytes()
+    assert ics.startswith(b"BEGIN:VCALENDAR\r\n")
+    assert b"BEGIN:VEVENT" in ics
+    assert b"SUMMARY:Regular Shift" in ics
 
 
 def test_freeze_home_shows_demo_data(tmp_path, monkeypatch):

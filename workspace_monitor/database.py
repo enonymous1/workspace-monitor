@@ -78,7 +78,8 @@ CREATE TABLE IF NOT EXISTS users (
     last_login_time DATETIME,
     is_suspended BOOLEAN DEFAULT 0,
     role TEXT DEFAULT 'Standard',
-    password_hash TEXT
+    password_hash TEXT,
+    color TEXT
 );
 CREATE TABLE IF NOT EXISTS drive_activity (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -223,13 +224,16 @@ def get_db_connection(db_path=None) -> sqlite3.Connection:
 
 
 def init_db(db_path=None) -> None:
-    """Create tables; add ``password_hash`` to a pre-v2 database in place."""
+    """Create tables; add ``password_hash`` to a pre-v2 database and
+    ``color`` to a pre-v3.5 database in place."""
     conn = get_db_connection(db_path)
     try:
         conn.executescript(SCHEMA)
         columns = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
         if "password_hash" not in columns:
             conn.execute("ALTER TABLE users ADD COLUMN password_hash TEXT")
+        if "color" not in columns:
+            conn.execute("ALTER TABLE users ADD COLUMN color TEXT")
         conn.commit()
     finally:
         conn.close()
@@ -270,7 +274,15 @@ def seed_demo_data(db_path=None) -> int:
             )
             for i, (email, name, dept, title, role) in enumerate(DEMO_USERS)
         ]
-        conn.executemany("INSERT INTO users VALUES (?,?,?,?,?,?,?,?)", users)
+        # Named columns: the users table has a ninth, color, which
+        # the seed leaves NULL (palette default) — a positional
+        # VALUES would break the moment the column list grows.
+        conn.executemany(
+            "INSERT INTO users"
+            " (email, full_name, department, title, last_login_time, is_suspended, role, password_hash)"
+            " VALUES (?,?,?,?,?,?,?,?)",
+            users,
+        )
 
         conn.executemany(
             "INSERT INTO drive_activity (document_id, document_name, view_timestamp, viewer_email)"

@@ -9,13 +9,24 @@
 
     {% endcall %}
     {% call card("All users") %}
+<p>Each user has a colour, used for their map pin, schedule dot, and filter chip. It defaults to the roster palette; pick another here when two colours are hard to tell apart, or reset it back to the palette colour.</p>
 <table class="table table-striped table-hover">
-  <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Title</th><th>Role</th><th>Status</th><th>Last login</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Title</th><th>Role</th><th>Status</th><th>Last login</th><th>Colour</th><th></th></tr></thead>
   <tbody>
   {% for row in rows %}
     <tr>
       <td>{{ row.full_name }}</td><td>{{ row.email }}</td><td>{{ row.department }}</td><td>{{ row.title }}</td><td>{{ row.role }}</td>
       <td>{{ 'Suspended' if row.is_suspended else 'Active' }}</td><td>{{ row.last_login_time or '' }}</td>
+      <td>
+        <form method="post" action="{{ url_for('users.set_color') }}" class="d-flex align-items-center gap-1">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="email" value="{{ row.email }}">
+          <span class="user-dot" style="background-color: {{ user_colors[row.email] }};"></span>
+          <input type="color" name="color" value="{{ user_colors[row.email] }}" aria-label="Colour for {{ row.full_name }}">
+          <button type="submit" name="action" value="save" class="btn btn-sm btn-outline-secondary">Save</button>
+          {% if row.color %}<button type="submit" name="action" value="reset" class="btn btn-sm btn-outline-secondary">Reset</button>{% endif %}
+        </form>
+      </td>
       <td>
         {% if row.is_suspended %}
         <form method="post" action="{{ url_for('users.reactivate_user') }}">

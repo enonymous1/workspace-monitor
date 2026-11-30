@@ -79,6 +79,7 @@ HREF_MAP = {
     "/classroom": "classroom.html",
     "/users": "users.html",
     "/mileage/export": "mileage.csv",
+    "/schedule/export.ics": "schedule.ics",
 }
 
 # Bootstrap's alert-warning, not a hardcoded pale-yellow box: its
@@ -100,15 +101,15 @@ BANNER = (
 # The Pages freeze cannot submit the user filter (there is no
 # server), so the frozen schedule pages filter in the browser
 # instead: every event carries data-user-email, and this script
-# hides the ones that do not match the selection (all shown when
-# none is picked). It only runs where the filter select exists.
+# hides the ones that do not match the checked chips (all shown
+# when none is picked). It only runs where the filter chips exist.
 FREEZE_FILTER_SCRIPT = """<script>
 (function () {
-  var select = document.querySelector('select[name="user_emails"]');
-  if (!select) return;
+  var boxes = document.querySelectorAll('input[name="user_emails"]');
+  if (!boxes.length) return;
   function applyFilter() {
-    var chosen = Array.prototype.map.call(
-      select.selectedOptions, function (o) { return o.value; });
+    var chosen = Array.prototype.filter.call(boxes, function (b) { return b.checked; })
+      .map(function (b) { return b.value; });
     document.querySelectorAll('[data-user-email]').forEach(function (el) {
       // setProperty with 'important': the month badges carry
       // Bootstrap's .d-block (display: block !important),
@@ -137,8 +138,8 @@ FREEZE_FILTER_SCRIPT = """<script>
       }
     });
   }
-  select.addEventListener('change', applyFilter);
-  var form = select.closest('form');
+  boxes.forEach(function (b) { b.addEventListener('change', applyFilter); });
+  var form = boxes[0].closest('form');
   if (form) form.addEventListener('submit', function (e) { applyFilter(); });
 })();
 </script>"""
@@ -161,6 +162,8 @@ def rewrite_html(html: str) -> str:
         html,
     )
     html = re.sub(r'href="/schedule\?view=week(?:&amp;|&)[^"]*"', 'href="schedule.html"', html)
+    # The .ics export link points at the frozen schedule.ics.
+    html = re.sub(r'href="/schedule/export\.ics(\?[^"]*)?"', 'href="schedule.ics"', html)
     # Other query-string links (mileage filter, schedule week nav
     # without a view) point at the frozen page for that view.
     html = re.sub(
@@ -257,6 +260,14 @@ def main() -> int:
         assert export.status_code == 200
         (out_dir / "mileage.csv").write_bytes(export.data)
         print("froze /mileage/export -> mileage.csv")
+
+        # The .ics is fetched as bytes, not run through the HTML
+        # rewriter (it is not a page): the frozen Export button
+        # downloads the default week's demo calendar.
+        export_ics = client.get("/schedule/export.ics")
+        assert export_ics.status_code == 200
+        (out_dir / "schedule.ics").write_bytes(export_ics.data)
+        print("froze /schedule/export.ics -> schedule.ics")
 
     static_src = Path(__file__).resolve().parent.parent / "workspace_monitor" / "static"
     shutil.copytree(static_src, out_dir / "static")

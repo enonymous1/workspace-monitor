@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import date
+from pathlib import Path
 
 from tests.conftest import login
 
@@ -187,8 +188,17 @@ def test_schedule_events_carry_user_email_for_freeze_filter(client):
 def test_prev_next_are_buttons(client):
     login(client)
     html = _html(client, "/schedule?view=week")
-    assert html.count('class="btn btn-outline-secondary" href="/schedule?view=week') == 2
-    assert "Previous week" in html and "Next week" in html
+    # Previous, Next, and Clear are all outline-secondary buttons
+    # pointing at week URLs (Clear drops the user filter).
+    assert html.count('class="btn btn-outline-secondary" href="/schedule?view=week') == 3
+    assert re.search(
+        r'class="btn btn-outline-secondary" href="/schedule\?view=week[^"]*">Previous week</a>',
+        html,
+    )
+    assert re.search(
+        r'class="btn btn-outline-secondary" href="/schedule\?view=week[^"]*">Next week</a>',
+        html,
+    )
 
 
 def test_invalid_view_falls_back_to_week(client):
@@ -203,6 +213,106 @@ def test_switcher_and_prev_next_preserve_user_filter(client):
     html = _html(client, "/schedule?view=week&user_emails=admin%40example.com")
     assert "user_emails=admin%40example.com" in html
     assert "Previous week" in html
+
+
+def test_filter_is_toggle_chips_not_a_multiselect(client):
+    """One chip per user (dot + name); click to add or remove,
+    then Show. No Ctrl+click multi-select box anymore."""
+    login(client)
+    html = _html(client, "/schedule?view=week")
+    assert 'name="user_emails" multiple' not in html
+    assert html.count('type="checkbox" class="btn-check"') == 15
+    assert 'name="user_emails" value="jane.doe@example.com"' in html
+    assert "Jane Doe</label>" in html
+    # The chip carries the user's colour dot.
+    from workspace_monitor.database import DEMO_USERS
+    from workspace_monitor.user_colors import build_user_colors
+
+    colors = build_user_colors([email for email, *_ in DEMO_USERS])
+    assert colors["jane.doe@example.com"] in html
+    # Selecting two users and showing filters to both; the other
+    # users' events are gone (their names stay only as chips).
+    filtered = _html(
+        client,
+        "/schedule?view=week&user_emails=jane.doe%40example.com&user_emails=john.smith%40example.com",
+    )
+    blocks = re.findall(r'<p class="mb-2"[^>]*>(.*?)</p>', filtered, re.S)
+    assert blocks
+    texts = [re.sub(r"<[^>]+>", "", block) for block in blocks]
+    assert any("Jane Doe" in text for text in texts)
+    assert any("John Smith" in text for text in texts)
+    assert all("System Administrator" not in text for text in texts)
+
+
+def test_clear_link_drops_only_the_user_filter(client):
+    login(client)
+    html = _html(client, "/schedule?view=week&user_emails=jane.doe%40example.com")
+    assert 'href="/schedule?view=week&amp;week_start=' in html
+    assert ">Clear</a>" in html
+    # The clear link carries no user_emails at all.
+    match = re.search(r'href="([^"]*)">Clear</a>', html)
+    assert match and "user_emails" not in match.group(1)
+    assert "view=week" in match.group(1)
+
+
+def test_export_ics_matches_the_current_view(client):
+    login(client)
+    response = client.get("/schedule/export.ics?view=week&week_start=2026-11-23")
+    assert response.status_code == 200
+    assert response.mimetype == "text/calendar"
+    assert (
+        'attachment; filename="workspace-schedule.ics"' in response.headers["Content-Disposition"]
+    )
+    body = response.get_data(as_text=True)
+    assert body.startswith("BEGIN:VCALENDAR\r\n")
+    assert "VERSION:2.0" in body
+    assert "PRODID:-//workspace-monitor//Schedule//EN" in body
+    assert "BEGIN:VEVENT" in body and "END:VCALENDAR" in body
+    assert "SUMMARY:Regular Shift" in body
+    assert "DTSTART:20261123T090000" in body
+    assert "DTEND:20261123T170000" in body
+    # CRLF line endings, no bare LF.
+    assert "\n" not in body.replace("\r\n", "")
+
+
+def test_export_ics_respects_the_user_filter(client):
+    login(client)
+    response = client.get(
+        "/schedule/export.ics?view=week&week_start=2026-11-23" "&user_emails=jane.doe%40example.com"
+    )
+    body = response.get_data(as_text=True)
+    assert "Jane Doe (jane.doe@example.com)" in body
+    assert "admin@example.com" not in body
+    assert body.count("BEGIN:VEVENT") > 0
+
+
+def test_export_ics_standard_user_sees_only_own_events(client):
+    login(client, "user@example.com")
+    response = client.get("/schedule/export.ics?view=week&week_start=2026-11-23")
+    body = response.get_data(as_text=True)
+    assert "user@example.com" in body
+    assert "jane.doe@example.com" not in body
+
+
+def test_schedule_has_export_and_print_buttons(client):
+    login(client)
+    html = _html(client, "/schedule?view=week")
+    assert "Export (.ics)" in html
+    assert 'href="/schedule/export.ics?view=week' in html
+    assert 'onclick="window.print()">Print</button>' in html
+    # The export link preserves the user filter.
+    filtered = _html(client, "/schedule?view=week&user_emails=jane.doe%40example.com")
+    match = re.search(r'href="([^"]*export\.ics[^"]*)"', filtered)
+    assert match and "user_emails=jane.doe%40example.com" in match.group(1)
+
+
+def test_print_stylesheet_hides_chrome_and_forces_black_on_white():
+    repo_root = Path(__file__).resolve().parent.parent
+    css = (repo_root / "workspace_monitor" / "static" / "style.css").read_text(encoding="utf-8")
+    assert "@media print" in css
+    for selector in (".app-header", ".app-sidebar", ".app-footer", ".no-print"):
+        assert selector in css
+    assert "break-inside: avoid" in css
 
 
 def test_standard_user_sees_only_own_events_in_all_views(client):
