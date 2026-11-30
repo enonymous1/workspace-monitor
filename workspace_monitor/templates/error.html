@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} — workspace-monitor{% endblock %}
+{% block content %}
+{# One reusable page for the app's error responses (403/404):
+   the shell stays up (nav, theme, logout) so the user is never
+   stranded on Flask's bare default page, and the message says
+   what the page needed and what to do next. The 403 handler
+   passes the abort description ("Admin only" /
+   "Admin or Supervisor only") as `detail`; 404 passes the
+   path that was asked for. #}
+<h1>{{ code }} — {{ title }}</h1>
+<p class="lead">{{ message }}</p>
+{% if detail %}
+<p>{{ detail }}</p>
+{% endif %}
+{% if current_user %}
+<p class="text-muted">You are signed in as {{ current_user.email }} ({{ current_user.real_role.value }}{% if current_user.view_as %} — viewing as {{ current_user.role.value }}{% endif %}).</p>
+{% endif %}
+<div class="d-flex flex-wrap gap-2">
+  <a class="btn btn-primary" href="{{ url_for('main.home') }}">Back to Home</a>
+  {% if current_user %}
+  <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <button type="submit" class="btn btn-outline-secondary">Log in as a different user</button>
+  </form>
+  {% else %}
+  <a class="btn btn-outline-secondary" href="{{ url_for('auth.login') }}">Log in</a>
+  {% endif %}
+</div>
+{% endblock %}

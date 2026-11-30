@@ -11,7 +11,7 @@ from __future__ import annotations
 import secrets
 from functools import wraps
 
-from flask import abort, g, redirect, request, session, url_for
+from flask import abort, flash, g, redirect, request, session, url_for
 
 from workspace_monitor.auth import Role, is_privileged
 from workspace_monitor.database import get_db_connection
@@ -25,12 +25,28 @@ def get_current_user() -> dict | None:
     (after an initial anonymous lookup), and the after-request
     hook must see the new user, not the cached anonymous None.
     That stale-cache bug cleared the session on every login.
+
+    View-as: an Admin may preview the app as a lower role
+    (POST /view-as stores the choice in the session). The
+    override applies here, in the one place every route reads
+    the role from, so all visibility rules, nav gating, and
+    admin_required follow it with no per-route changes. Only a
+    downgrade is ever applied — the real role stays Admin, the
+    email never changes, so a previewing Admin sees their own
+    rows under Standard rules, never another user's data and
+    never more than their real role allows. Non-admins cannot
+    set the session value (the route refuses them), and even a
+    forged value is ignored here unless the real role is Admin.
+    The cache key includes the view-as value so a change
+    mid-request cannot serve a stale role.
     """
     email = session.get("user_email")
-    if g.get("_current_user_loaded") and g.get("_current_user_email") == email:
+    view_as = session.get("view_as_role")
+    cache_key = (email, view_as)
+    if g.get("_current_user_loaded") and g.get("_current_user_key") == cache_key:
         return g.get("_current_user")
     g._current_user_loaded = True
-    g._current_user_email = email
+    g._current_user_key = cache_key
     if not email:
         g._current_user = None
         return None
@@ -47,17 +63,51 @@ def get_current_user() -> dict | None:
         g._current_user = None
         return None
     user = dict(row)
-    user["role"] = Role.normalize(user["role"])
+    real_role = Role.normalize(user["role"])
+    user["real_role"] = real_role
+    user["view_as"] = False
+    if real_role == Role.ADMIN and view_as:
+        # Unknown values are ignored, not coerced: normalize()
+        # falls back to Standard for anything unrecognised.
+        known = {role.value.lower(): role for role in Role}
+        preview = known.get(str(view_as).lower())
+        if preview is not None and preview != real_role:
+            user["role"] = preview
+            user["view_as"] = True
+        else:
+            user["role"] = real_role
+    else:
+        user["role"] = real_role
     g._current_user = user
     return user
 
 
+def safe_next(value: str | None, default: str) -> str:
+    """Redirect target for ?next=: the caller's own path only.
+
+    Absolute URLs and protocol-relative (//evil) values fall
+    back to default — otherwise a crafted login link could
+    bounce a user off-site after login (open redirect).
+    Query strings on a same-site path are kept.
+    """
+    if value and value.startswith("/") and not value.startswith("//"):
+        return value
+    return default
+
+
 def login_required(view):
-    """Redirect to login when there is no current user."""
+    """Redirect to login when there is no current user.
+
+    The redirect carries ?next= so a successful login lands
+    on the page that was asked for, and flashes why — an
+    unauthenticated user hitting a role-gated page otherwise
+    meets a bare login form with no explanation.
+    """
 
     @wraps(view)
     def wrapped(*args, **kwargs):
         if get_current_user() is None:
+            flash("Log in to view that page.", "info")
             return redirect(url_for("auth.login", next=request.path))
         return view(*args, **kwargs)
 

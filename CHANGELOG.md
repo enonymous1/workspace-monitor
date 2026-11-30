@@ -1,5 +1,52 @@
 # Changelog
 
+## 3.6.0 — 2026-11-29
+
+### Added
+
+- **View-as (live app):** Admins get a "View as" select in the
+  header to preview the app as Supervisor or Standard, the
+  way business-hub does it. The choice lives in the session
+  and is applied in the one place every route reads the role
+  from, so all visibility rules, the nav, and admin-only
+  pages follow it with no per-route changes. It is a
+  downgrade only: the email never changes, so a previewing
+  Admin sees their own rows under Standard rules, never
+  another user's data. A yellow "Viewing as …" badge marks
+  the preview, and choosing Admin clears it. Non-admins
+  cannot set it (403), and the preview clears on logout.
+- **View-as (Pages freeze):** every page is now frozen once
+  per role — Admin, Supervisor, Standard — by logging in as
+  that role's demo user, so a Standard render genuinely
+  contains only that user's rows, pins, and events (real
+  rendered HTML, not JavaScript hiding). The banner on every
+  frozen page carries a "View as" select linking to the same
+  page as each role, and navigating a frozen page stays in
+  the same role view. Pages a role cannot see (Users for
+  anyone but Admin, Classroom for Standard) are frozen as
+  the real 403 page that role gets. The frozen mileage CSV
+  and schedule .ics are per-role too (Standard: 2 rows, 8
+  events), so a Standard page never offers the Admin export.
+  The freeze now builds 47 files, up from 16.
+- **Reusable error page:** 403 and 404 now render one
+  shared template inside the app shell (nav, theme, logout,
+  a way home) instead of Flask's bare default page. A 403
+  names the role the page needs and who you are signed in
+  as; a 404 names the missing path. An unauthenticated user
+  hitting a role-gated page is redirected to login with
+  `?next=` and an explanation, and lands on the page they
+  asked for after logging in.
+
+### Fixed
+
+- **Open redirect on login:** `?next=` is now honoured only
+  for same-site paths — a crafted login link can no longer
+  bounce a user off-site after login.
+- **Header crowding:** the header could wrap and overlap at
+  1280px once the View-as select joined it. The brand and
+  the user/role text never wrap now, and the identity text is
+  shown from the xl breakpoint up.
+
 ## 3.5.4 — 2026-11-29
 
 ### Fixed

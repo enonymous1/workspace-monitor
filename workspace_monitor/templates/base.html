@@ -40,14 +40,33 @@
         </li>
         {% endif %}
         <li class="nav-item d-none d-md-block">
-          <a href="{{ url_for('main.home') }}" class="nav-link">workspace-monitor</a>
+          <a href="{{ url_for('main.home') }}" class="nav-link text-nowrap">workspace-monitor</a>
         </li>
       </ul>
       <ul class="navbar-nav ms-auto align-items-center">
         {% if current_user %}
-        <li class="nav-item d-none d-lg-block">
-          <span class="nav-link">Logged in as: {{ current_user.email }} ({{ current_user.role.value }})</span>
+        <li class="nav-item d-none d-xl-block">
+          <span class="nav-link text-nowrap">{{ current_user.email }} ({{ current_user.real_role.value }})</span>
         </li>
+        {% if current_user.view_as %}
+        <li class="nav-item d-none d-lg-flex align-items-center">
+          <span class="badge text-bg-warning">Viewing as {{ current_user.role.value }}</span>
+        </li>
+        {% endif %}
+        {% if current_user.real_role.value == 'Admin' %}
+        <li class="nav-item d-none d-md-block">
+          <form id="view-as-form" method="post" action="{{ url_for('auth.view_as') }}" class="d-flex align-items-center gap-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="next" value="{{ request.path }}">
+            <label class="nav-link mb-0 text-nowrap" for="view-as-role">View as:</label>
+            <select name="role" id="view-as-role" class="form-select form-select-sm flex-shrink-0" onchange="this.form.submit()" aria-label="View the app as a role">
+              <option value="Admin" {% if current_user.role.value == 'Admin' %}selected{% endif %}>Admin</option>
+              <option value="Supervisor" {% if current_user.role.value == 'Supervisor' %}selected{% endif %}>Supervisor</option>
+              <option value="Standard" {% if current_user.role.value == 'Standard' %}selected{% endif %}>Standard</option>
+            </select>
+          </form>
+        </li>
+        {% endif %}
         <li class="nav-item">
           <form method="post" action="{{ url_for('auth.logout') }}" class="d-inline">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

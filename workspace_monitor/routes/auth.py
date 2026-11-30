@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 
 from flask import (
     Blueprint,
+    abort,
     current_app,
     flash,
     redirect,
@@ -32,9 +33,42 @@ def _client_ip() -> str:
     return request.remote_addr or "unknown"
 
 
+@bp.route("/view-as", methods=["POST"])
+def view_as():
+    """Preview the app as a lower role (Admin only).
+
+    Business-hub's View-as, adapted: the choice is stored in
+    the session and applied by helpers.get_current_user, so
+    every visibility rule follows it. Only a downgrade is
+    possible — the email never changes, so a previewing Admin
+    sees their own rows under Standard rules, never another
+    user's data. Choosing Admin clears the preview. Returns
+    to the page the form was submitted from.
+    """
+    from workspace_monitor.helpers import get_current_user, safe_next
+
+    user = get_current_user()
+    if user is None:
+        return redirect(url_for("auth.login", next=request.path))
+    real_role = user.get("real_role") or user["role"]
+    if real_role != Role.ADMIN:
+        abort(403, "Admin only")
+    known = {role.value.lower(): role for role in Role}
+    chosen = known.get((request.form.get("role") or "").lower())
+    if chosen is None:
+        flash("Unknown role.", "error")
+    elif chosen == Role.ADMIN:
+        session.pop("view_as_role", None)
+        flash("Viewing as Admin — your own role.", "info")
+    else:
+        session["view_as_role"] = chosen.value
+        flash(f"Viewing as {chosen.value}. Switch back to Admin any time.", "info")
+    return redirect(safe_next(request.form.get("next"), url_for("main.home")))
+
+
 @bp.route("/login", methods=["GET", "POST"])
 def login():
-    from workspace_monitor.helpers import get_current_user
+    from workspace_monitor.helpers import get_current_user, safe_next
 
     if get_current_user() is not None:
         return redirect(url_for("main.home"))
@@ -75,7 +109,10 @@ def login():
         session["user_email"] = email
         session["full_name"] = user["full_name"]
         session["role"] = Role.normalize(user["role"]).value
-        return redirect(request.args.get("next") or url_for("main.home"))
+        # ?next= is honoured only for same-site paths (see
+        # helpers.safe_next): a crafted login link must not
+        # bounce a user off-site after login.
+        return redirect(safe_next(request.args.get("next"), url_for("main.home")))
     return render_template("login.html")
 
 

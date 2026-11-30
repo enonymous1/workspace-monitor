@@ -1,7 +1,7 @@
 """Build a static Pages freeze of workspace-monitor (Flask build).
 
 Unlike the v2 screenshot gallery, this freeze is real HTML:
-the Flask test client logs in as the demo admin, requests each
+the Flask test client logs in as a demo user, requests each
 page, and writes the rendered templates to ``freeze-site/``.
 Visitors can click through home, attendance, schedule,
 mileage, directory, distance, collateral, HR, Voice,
@@ -19,6 +19,20 @@ copy are disabled and a banner says so; nothing is faked
 as interactive. The frozen database is a throwaway temp
 file seeded with the fictional demo dataset, never the
 user's real database.
+
+Per-role views: every page is frozen once per role (Admin,
+Supervisor, Standard), by logging in as that role's demo
+user — real rendered HTML, not JavaScript hiding. A Standard
+render genuinely contains only that user's rows, pins, and
+events, the way the live app serves them. The banner on
+every frozen page carries a "View as" select that links to
+the same page as each role, so visitors can see what a
+lower role sees. Pages a role cannot see (Users for anyone
+but Admin, Classroom for Standard) are frozen as the real
+403 error page that role gets. The login page is frozen
+once, pre-login, with no role switcher. The live app's
+header View-as form is stripped from frozen pages — the
+banner select is its frozen equivalent.
 
 Usage, from the repo root:
 
@@ -41,11 +55,13 @@ import shutil
 import tempfile
 from pathlib import Path
 
-# (route, output file)
-# Schedule is frozen once per view: the view switcher is a set
-# of real links, so each view needs its own file — a single
-# schedule.html with the query string stripped made every pill
-# point at the same page and clicking did nothing.
+# (route, output file) for the Admin render. Other roles get
+# the same name with -supervisor / -standard before the
+# extension (attendance-standard.html). Schedule is frozen
+# once per view: the view switcher is a set of real links, so
+# each view needs its own file — a single schedule.html with
+# the query string stripped made every pill point at the same
+# page and clicking did nothing.
 PAGES = [
     ("/login", "login.html"),
     ("/", "index.html"),
@@ -64,38 +80,84 @@ PAGES = [
     ("/users", "users.html"),
 ]
 
-HREF_MAP = {
-    "/": "index.html",
-    "/login": "login.html",
-    "/logout": "login.html",
-    "/attendance": "attendance.html",
-    "/schedule": "schedule.html",
-    "/mileage": "mileage.html",
-    "/directory": "directory.html",
-    "/distance": "distance.html",
-    "/collateral": "collateral.html",
-    "/hr": "hr.html",
-    "/voice": "voice.html",
-    "/classroom": "classroom.html",
-    "/users": "users.html",
-    "/mileage/export": "mileage.csv",
-    "/schedule/export.ics": "schedule.ics",
-}
+# (role, demo user). All three demo accounts share the demo
+# password; each render is that user, so the frozen pages
+# show exactly what the live app shows them.
+ROLES = [
+    ("admin", "admin@example.com"),
+    ("supervisor", "jane.doe@example.com"),
+    ("standard", "user@example.com"),
+]
+ROLE_LABELS = {"admin": "Admin", "supervisor": "Supervisor", "standard": "Standard"}
+DEMO_PASSWORD = "Demo1234!"
 
-# Bootstrap's alert-warning, not a hardcoded pale-yellow box: its
-# background/text/border come from --bs-warning-*-subtle variables,
-# which Bootstrap redefines for data-bs-theme="dark". The old inline
-# style (#fff8e1) was unreadable in dark mode — light text on a pale
-# yellow background.
-BANNER = (
-    '<div class="alert alert-warning m-3" role="alert">'
-    "<strong>Static demo freeze — not the live app.</strong> "
-    "These pages were rendered from the fictional demo dataset. "
-    "Navigation and reading work; login, clock-in/out, mileage "
-    "add/upload, contact changes, and distance calculation do "
-    "not submit here. Run the app locally with "
-    "<code>python run_app.py</code> for the real thing.</div>"
-)
+PAGE_FILES = dict(PAGES)
+
+
+def role_filename(filename: str, role: str) -> str:
+    """Per-role file: Admin keeps the plain name, other roles
+    get -supervisor / -standard before the extension."""
+    if role == "admin":
+        return filename
+    stem, dot, ext = filename.rpartition(".")
+    return f"{stem}-{role}.{ext}"
+
+
+def role_href_map(role: str) -> dict[str, str]:
+    """Route -> frozen file for one role, so navigating a
+    frozen page stays in the same role view. /login and
+    /logout always point at the single frozen login page."""
+    mapping = {
+        "/": role_filename("index.html", role),
+        "/login": "login.html",
+        "/logout": "login.html",
+    }
+    for route, filename in PAGES:
+        if route == "/login":
+            continue
+        mapping[route] = role_filename(filename, role)
+    return mapping
+
+
+def banner_html(role: str | None = None, role_links: dict[str, str] | None = None) -> str:
+    """The static-demo banner.
+
+    Bootstrap's alert-warning, not a hardcoded pale-yellow box:
+    its background/text/border come from --bs-warning-*-subtle
+    variables, which Bootstrap redefines for data-bs-theme="dark".
+    The old inline style (#fff8e1) was unreadable in dark mode —
+    light text on a pale yellow background.
+
+    On a page frozen as a role the banner also carries the
+    View-as select: real links to the same page rendered as
+    each role. The login page gets the plain banner (role None).
+    """
+    text = (
+        '<div class="alert alert-warning m-3" role="alert">'
+        "<strong>Static demo freeze — not the live app.</strong> "
+        "These pages were rendered from the fictional demo dataset. "
+        "Navigation and reading work; login, clock-in/out, mileage "
+        "add/upload, contact changes, and distance calculation do "
+        "not submit here. Run the app locally with "
+        "<code>python run_app.py</code> for the real thing."
+    )
+    if role is not None and role_links:
+        options = "".join(
+            f'<option value="{role_links[r]}"{" selected" if r == role else ""}>'
+            f"{ROLE_LABELS[r]}</option>"
+            for r, _ in ROLES
+        )
+        # Label + select in one nowrap span: the pair wraps to
+        # the next line together, never split apart.
+        text += (
+            ' <span class="d-inline-flex align-items-center gap-1 text-nowrap">'
+            '<label class="mb-0" for="freeze-view-as">View as:</label>'
+            ' <select id="freeze-view-as" class="form-select form-select-sm'
+            ' d-inline-block w-auto" onchange="location = this.value"'
+            ' aria-label="View the frozen demo as a role">'
+            f"{options}</select></span>"
+        )
+    return text + "</div>"
 
 
 # The Pages freeze cannot submit the user filter (there is no
@@ -145,25 +207,45 @@ FREEZE_FILTER_SCRIPT = """<script>
 </script>"""
 
 
-def rewrite_html(html: str) -> str:
+def rewrite_html(
+    html: str,
+    role: str | None = None,
+    role_links: dict[str, str] | None = None,
+    href_map: dict[str, str] | None = None,
+    mileage_export: str = "mileage.csv",
+    schedule_export: str = "schedule.ics",
+) -> str:
     """Rewrite absolute Flask URLs to flat relative freeze URLs,
     disable forms, and inject the static-demo banner."""
+    # The live header's View-as form is Admin-only and posts to
+    # /view-as: it cannot work on Pages (and form.submit()
+    # bypasses the onsubmit guard below), so strip it — the
+    # banner's View-as select is the frozen equivalent.
+    html = re.sub(r'<form id="view-as-form".*?</form>', "", html, flags=re.S)
     # Forms cannot submit on Pages: disable them, banner explains why.
     html = html.replace("<form", '<form onsubmit="return false;"')
     # Schedule view links (week / fortnight / month / list, plus
-    # prev/next in the same view) point at their frozen file.
-    # Jinja escapes the & in the query string to &amp;, so both
-    # forms must be matched. This runs before the generic
-    # query-string strip below, which used to collapse every
-    # schedule link to schedule.html and made the pills do nothing.
+    # prev/next in the same view) point at their frozen file for
+    # this role. Jinja escapes the & in the query string to
+    # &amp;, so both forms must be matched. This runs before the
+    # generic query-string strip below, which used to collapse
+    # every schedule link to schedule.html and made the pills do
+    # nothing.
+    suffix = "" if role in (None, "admin") else f"-{role}"
     html = re.sub(
         r'href="/schedule\?view=(fortnight|month|list)(?:&amp;|&)[^"]*"',
-        r'href="schedule-\1.html"',
+        f'href="schedule-\\1{suffix}.html"',
         html,
     )
-    html = re.sub(r'href="/schedule\?view=week(?:&amp;|&)[^"]*"', 'href="schedule.html"', html)
-    # The .ics export link points at the frozen schedule.ics.
-    html = re.sub(r'href="/schedule/export\.ics(\?[^"]*)?"', 'href="schedule.ics"', html)
+    html = re.sub(
+        r'href="/schedule\?view=week(?:&amp;|&)[^"]*"',
+        f'href="schedule{suffix}.html"',
+        html,
+    )
+    # The export links point at this role's frozen files: a
+    # Standard render must not offer the Admin export.
+    html = re.sub(r'href="/schedule/export\.ics(\?[^"]*)?"', f'href="{schedule_export}"', html)
+    html = re.sub(r'href="/mileage/export(\?[^"]*)?"', f'href="{mileage_export}"', html)
     # Other query-string links (mileage filter, schedule week nav
     # without a view) point at the frozen page for that view.
     html = re.sub(
@@ -172,7 +254,7 @@ def rewrite_html(html: str) -> str:
     html = re.sub(
         r'action="(/schedule|/mileage|/directory|/attendance)(\?[^"]*)?"', r'action="\1"', html
     )
-    for route, target in HREF_MAP.items():
+    for route, target in (href_map or {}).items():
         html = html.replace(f'href="{route}"', f'href="{target}"')
         html = html.replace(f'action="{route}"', f'action="{target}"')
     html = html.replace('href="/static/', 'href="static/')
@@ -182,7 +264,7 @@ def rewrite_html(html: str) -> str:
     # freeze, so point them at "#" rather than a dead Pages path.
     html = re.sub(r'href="/[^"]*"', 'href="#"', html)
     html = re.sub(r'action="/[^"]*"', 'action="#"', html)
-    html = re.sub(r"<body([^>]*)>", r"<body\1>" + BANNER, html, count=1)
+    html = re.sub(r"<body([^>]*)>", r"<body\1>" + banner_html(role, role_links), html, count=1)
     # Frozen schedule pages filter in the browser (see above);
     # other pages have no user select and get no script.
     if 'name="user_emails"' in html:
@@ -191,6 +273,25 @@ def rewrite_html(html: str) -> str:
     if leftover:
         raise RuntimeError(f"Unrewritten internal links remain: {leftover}")
     return html
+
+
+def _login_client(app, email: str):
+    """A test client logged in as one demo user."""
+    client = app.test_client()
+    page = client.get("/login")
+    assert page.status_code == 200
+    match = re.search(r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True))
+    assert match, "CSRF token not found on login page"
+    response = client.post(
+        "/login",
+        data={"email": email, "password": DEMO_PASSWORD, "csrf_token": match.group(1)},
+        follow_redirects=True,
+    )
+    assert response.status_code == 200, f"Freeze login failed for {email}: {response.status_code}"
+    assert "Welcome" in response.get_data(
+        as_text=True
+    ), f"Freeze login for {email} did not reach the dashboard"
+    return client
 
 
 def main() -> int:
@@ -218,56 +319,83 @@ def main() -> int:
             port=5000,
         )
         app = create_app(settings)
-        client = app.test_client()
+        clients = {role: _login_client(app, email) for role, email in ROLES}
 
-        login_page = client.get("/login")
+        # Freeze the login page now, pre-login: after logging in,
+        # GET /login redirects to home (by design), so it cannot
+        # be frozen later. One file, no role switcher.
+        anon = app.test_client()
+        login_page = anon.get("/login")
         assert login_page.status_code == 200
-        # Freeze the login page now: after logging in, GET /login
-        # redirects to home (by design), so it cannot be frozen later.
         (out_dir / "login.html").write_text(
-            rewrite_html(login_page.get_data(as_text=True)), encoding="utf-8"
+            rewrite_html(login_page.get_data(as_text=True), href_map=role_href_map("admin")),
+            encoding="utf-8",
         )
         print("froze /login -> login.html (pre-login)")
-        match = re.search(r'name="csrf_token" value="([^"]+)"', login_page.get_data(as_text=True))
-        assert match, "CSRF token not found on login page"
-        login_response = client.post(
-            "/login",
-            data={
-                "email": "admin@example.com",
-                "password": "Demo1234!",
-                "csrf_token": match.group(1),
-            },
-            follow_redirects=True,
-        )
-        assert (
-            login_response.status_code == 200
-        ), f"Freeze login failed: {login_response.status_code}"
-        assert "Welcome" in login_response.get_data(
-            as_text=True
-        ), "Freeze login did not reach the dashboard"
 
-        for route, filename in PAGES:
-            if route == "/login":
-                continue  # already frozen pre-login above
-            response = client.get(route)
-            assert response.status_code == 200, f"{route} returned {response.status_code}"
+        # Render every page as every role. 200 is the page; 403
+        # is the real error page that role gets (Users for anyone
+        # but Admin, Classroom for Standard) — frozen as that
+        # role's file for the page. Anything else is a bug.
+        renders: dict[tuple[str, str], tuple[int, str]] = {}
+        for role, _ in ROLES:
+            for route, _ in PAGES:
+                if route == "/login":
+                    continue
+                response = clients[role].get(route)
+                assert response.status_code in (
+                    200,
+                    403,
+                ), f"{route} as {role} returned {response.status_code}"
+                renders[(route, role)] = (
+                    response.status_code,
+                    response.get_data(as_text=True),
+                )
+                print(
+                    f"froze {route} as {role} -> "
+                    f"{role_filename(PAGE_FILES[route], role)} "
+                    f"({response.status_code})"
+                )
+
+        # Exports are fetched per role too: a privileged export
+        # holds every row, a Standard one only their own. Byte-
+        # identical exports share one file (Supervisor == Admin).
+        exports: dict[tuple[str, str], bytes] = {}
+        for role, _ in ROLES:
+            export = clients[role].get("/mileage/export")
+            assert export.status_code == 200
+            exports[("mileage", role)] = export.data
+            export_ics = clients[role].get("/schedule/export.ics")
+            assert export_ics.status_code == 200
+            exports[("schedule", role)] = export_ics.data
+        export_files: dict[tuple[str, str], str] = {}
+        for kind, base in (("mileage", "mileage.csv"), ("schedule", "schedule.ics")):
+            written: set[str] = set()
+            for role, _ in ROLES:
+                if exports[(kind, role)] == exports[(kind, "admin")]:
+                    export_files[(kind, role)] = base
+                else:
+                    export_files[(kind, role)] = role_filename(base, role)
+                fname = export_files[(kind, role)]
+                if fname not in written:
+                    (out_dir / fname).write_bytes(exports[(kind, role)])
+                    written.add(fname)
+                    print(f"froze /{kind}/export as {role} -> {fname}")
+
+        for (route, role), (_status, raw) in renders.items():
+            filename = role_filename(PAGE_FILES[route], role)
+            role_links = {r: role_filename(PAGE_FILES[route], r) for r, _ in ROLES}
             (out_dir / filename).write_text(
-                rewrite_html(response.get_data(as_text=True)), encoding="utf-8"
+                rewrite_html(
+                    raw,
+                    role=role,
+                    role_links=role_links,
+                    href_map=role_href_map(role),
+                    mileage_export=export_files[("mileage", role)],
+                    schedule_export=export_files[("schedule", role)],
+                ),
+                encoding="utf-8",
             )
-            print(f"froze {route} -> {filename}")
-
-        export = client.get("/mileage/export")
-        assert export.status_code == 200
-        (out_dir / "mileage.csv").write_bytes(export.data)
-        print("froze /mileage/export -> mileage.csv")
-
-        # The .ics is fetched as bytes, not run through the HTML
-        # rewriter (it is not a page): the frozen Export button
-        # downloads the default week's demo calendar.
-        export_ics = client.get("/schedule/export.ics")
-        assert export_ics.status_code == 200
-        (out_dir / "schedule.ics").write_bytes(export_ics.data)
-        print("froze /schedule/export.ics -> schedule.ics")
 
     static_src = Path(__file__).resolve().parent.parent / "workspace_monitor" / "static"
     shutil.copytree(static_src, out_dir / "static")

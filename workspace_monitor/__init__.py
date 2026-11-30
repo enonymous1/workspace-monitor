@@ -26,7 +26,7 @@ from flask import Flask, session
 from workspace_monitor.config import Settings
 from workspace_monitor.rate_limit import LoginRateLimiter
 
-__version__ = "3.5.4"
+__version__ = "3.6.0"
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +99,46 @@ def create_app(settings: Settings | None = None) -> Flask:
     app.register_blueprint(hr.bp)
     app.register_blueprint(voice.bp)
     app.register_blueprint(classroom.bp)
+
+    # One reusable error page (templates/error.html) instead of
+    # Flask's bare default: the shell stays up, the message says
+    # what the page needed, and there is always a way home. 403
+    # carries the abort description ("Admin only" /
+    # "Admin or Supervisor only"); 404 names the missing path.
+    from flask import render_template, request
+
+    @app.errorhandler(403)
+    def _forbidden(error):
+        detail = getattr(error, "description", "") or ""
+        needed = {
+            "Admin only": "Admin",
+            "Admin or Supervisor only": "Admin or Supervisor",
+        }.get(detail)
+        if needed:
+            detail = f"This page needs the {needed} role."
+        return (
+            render_template(
+                "error.html",
+                code=403,
+                title="Not allowed",
+                message="You don't have access to this page.",
+                detail=detail,
+            ),
+            403,
+        )
+
+    @app.errorhandler(404)
+    def _not_found(error):
+        return (
+            render_template(
+                "error.html",
+                code=404,
+                title="Page not found",
+                message="That page doesn't exist.",
+                detail=f"No page at {request.path}.",
+            ),
+            404,
+        )
 
     # Session housekeeping: drop a stale user marker if the
     # account no longer resolves (suspended/deleted).

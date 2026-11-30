@@ -9,6 +9,24 @@ import sys
 from pathlib import Path
 
 
+def _expected_files():
+    """Every file the freeze writes: each page once per role
+    (Admin keeps the plain name), plus the per-role exports —
+    Supervisor shares the Admin csv/ics (privileged exports are
+    identical), Standard gets its own."""
+    import freeze
+
+    files = {"login.html", "mileage.csv", "schedule.ics"}
+    for _, filename in freeze.PAGES:
+        if filename == "login.html":
+            continue
+        for role, _ in freeze.ROLES:
+            files.add(freeze.role_filename(filename, role))
+    files.add("mileage-standard.csv")
+    files.add("schedule-standard.ics")
+    return files
+
+
 def test_freeze_builds_resolvable_site(tmp_path, monkeypatch):
     repo_root = Path(__file__).resolve().parent.parent
     sys.path.insert(0, str(repo_root / "scripts"))
@@ -18,32 +36,16 @@ def test_freeze_builds_resolvable_site(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
     assert freeze.main() == 0
 
-    expected = {
-        "index.html",
-        "login.html",
-        "attendance.html",
-        "schedule.html",
-        "schedule-fortnight.html",
-        "schedule-month.html",
-        "schedule-list.html",
-        "mileage.html",
-        "directory.html",
-        "distance.html",
-        "collateral.html",
-        "hr.html",
-        "voice.html",
-        "classroom.html",
-        "users.html",
-        "mileage.csv",
-        "schedule.ics",
-    }
+    expected = _expected_files()
     actual = {p.name for p in out_dir.iterdir() if p.is_file()}
-    assert expected.issubset(actual)
+    assert actual == expected
     assert (out_dir / "static" / "style.css").exists()
 
     # Only HTML pages carry the banner and links; the .csv and
     # .ics are data files, not pages.
-    for page in expected - {"mileage.csv", "schedule.ics"}:
+    for page in sorted(
+        expected - {"mileage.csv", "mileage-standard.csv", "schedule.ics", "schedule-standard.ics"}
+    ):
         html = (out_dir / page).read_text(encoding="utf-8")
         assert "Static demo freeze" in html
         # The banner must be a theme-aware Bootstrap alert, never a
@@ -58,6 +60,91 @@ def test_freeze_builds_resolvable_site(tmp_path, monkeypatch):
             if link.startswith("http") or link.startswith("#"):
                 continue
             assert (out_dir / link).exists(), f"{page} links to missing {link}"
+        # The banner's View-as select links to real files too
+        # (only its options carry .html values).
+        for value in re.findall(r'<option value="([^"]+\.html)"', html):
+            assert (out_dir / value).exists(), f"{page} view-as links to missing {value}"
+
+
+def test_freeze_view_as_toggle(tmp_path, monkeypatch):
+    """Every page is frozen once per role, and the banner's
+    View-as select links to the same page as each role. A
+    Standard render genuinely contains only that user's data —
+    it is a real render as that user, not JavaScript hiding."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+
+    admin = (out_dir / "attendance.html").read_text(encoding="utf-8")
+    assert 'id="freeze-view-as"' in admin
+    assert '<option value="attendance.html" selected>Admin</option>' in admin
+    assert '<option value="attendance-supervisor.html">Supervisor</option>' in admin
+    assert '<option value="attendance-standard.html">Standard</option>' in admin
+    standard = (out_dir / "attendance-standard.html").read_text(encoding="utf-8")
+    assert '<option value="attendance-standard.html" selected>Standard</option>' in standard
+    assert "user@example.com (Standard)" in standard
+    # Only the Standard user's own rows, pins, and legend.
+    assert "user@example.com" in standard
+    assert "jane.doe@example.com" not in standard
+    assert "john.smith@example.com" not in standard
+    assert 'name="user_email"' not in standard
+    supervisor = (out_dir / "attendance-supervisor.html").read_text(encoding="utf-8")
+    assert "jane.doe@example.com (Supervisor)" in supervisor
+    assert 'name="user_email"' in supervisor
+    # The login page has no role switcher, and no frozen page
+    # carries the live header's View-as form (it posts to
+    # /view-as, which cannot work on Pages).
+    login = (out_dir / "login.html").read_text(encoding="utf-8")
+    assert 'id="freeze-view-as"' not in login
+    for page in out_dir.glob("*.html"):
+        assert "view-as-form" not in page.read_text(encoding="utf-8"), page.name
+    # Standard schedule pages link to the Standard views, and
+    # the Standard exports hold only the Standard user's data.
+    std_week = (out_dir / "schedule-standard.html").read_text(encoding="utf-8")
+    assert 'href="schedule-month-standard.html"' in std_week
+    assert 'href="schedule-standard.ics"' in std_week
+    assert 'href="mileage-standard.csv"' in (out_dir / "mileage-standard.html").read_text(
+        encoding="utf-8"
+    )
+    ics = (out_dir / "schedule-standard.ics").read_bytes()
+    assert ics.count(b"BEGIN:VEVENT") == 8
+    assert b"Standard User (user@example.com)" in ics
+    assert b"Jane Doe" not in ics
+    csv = (out_dir / "mileage-standard.csv").read_text(encoding="utf-8")
+    assert "user@example.com" in csv
+    assert "jane.doe@example.com" not in csv
+
+
+def test_freeze_forbidden_pages(tmp_path, monkeypatch):
+    """Pages a role cannot see are frozen as the real 403 error
+    page that role gets — not a redirect, not a blank page."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+
+    for page, user in (
+        ("users-supervisor.html", "jane.doe@example.com (Supervisor)"),
+        ("users-standard.html", "user@example.com (Standard)"),
+    ):
+        html = (out_dir / page).read_text(encoding="utf-8")
+        assert "403 — Not allowed" in html
+        assert "This page needs the Admin role." in html
+        assert f"You are signed in as {user}." in html
+        assert "Back to Home" in html
+    classroom = (out_dir / "classroom-standard.html").read_text(encoding="utf-8")
+    assert "403 — Not allowed" in classroom
+    assert "This page needs the Admin or Supervisor role." in classroom
+    # Supervisors CAN see Classroom: that file is a real page.
+    supervisor = (out_dir / "classroom-supervisor.html").read_text(encoding="utf-8")
+    assert "Not allowed" not in supervisor
 
 
 def test_stacked_cards_have_vertical_spacing():
