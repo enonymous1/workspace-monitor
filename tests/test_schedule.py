@@ -60,12 +60,16 @@ def test_month_is_a_calendar_grid(client):
         "<th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th>"
         in html
     )
-    # Grid rows: November 2026 starts on a Sunday, so the grid
-    # runs 6 rows (Oct 26 – Dec 6).
+    # Grid rows: however many whole weeks the month spans,
+    # computed from the calendar, never hardcoded to one month.
+    import calendar as calendar_module
+
+    first_weekday, days_in_month = calendar_module.monthrange(today.year, today.month)
+    weeks = (first_weekday + days_in_month + 6) // 7
     grid = re.search(r'<table class="table table-bordered month-grid">(.*?)</table>', html, re.S)
     assert grid
-    assert len(re.findall(r"<tr>", grid.group(1))) == 7  # header + 6 weeks
-    assert len(re.findall(r"<td", grid.group(1))) == 42
+    assert len(re.findall(r"<tr>", grid.group(1))) == weeks + 1  # header + weeks
+    assert len(re.findall(r"<td", grid.group(1))) == weeks * 7
     # Seeded events show as time + title badges.
     assert "09:00 Regular Shift" in html
     assert "11:00 Project Sync" in html
@@ -142,6 +146,27 @@ def test_kanban_pill_text_is_the_shift_not_the_type(client):
     the kanban pills and the pill text is the shift itself.
     The time range stays on the line below the pill."""
     login(client)
+    # The demo seed only creates a Weekend Support when today is
+    # a weekend (offsets 0 and 14 share today's weekday), so on a
+    # weekday there is no weekend pill to assert on. Insert one
+    # on this week's Sunday, so the test does not depend on what
+    # day it runs.
+    from datetime import timedelta
+
+    from workspace_monitor.database import get_db_connection
+
+    anchor = date.today() - timedelta(days=date.today().weekday())
+    sunday = anchor + timedelta(days=6)
+    conn = get_db_connection(db_path=client.application.config["WM_DB_PATH"])
+    try:
+        conn.execute(
+            "INSERT INTO schedule (user_email, event_title, start_time, end_time, event_type)"
+            " VALUES (?, 'Weekend Support', ?, ?, 'On-Call')",
+            ("jane.doe@example.com", f"{sunday} 10:00:00", f"{sunday} 14:00:00"),
+        )
+        conn.commit()
+    finally:
+        conn.close()
     week = _html(client, "/schedule?view=week")
     # Badge texts on the week page: the kanban pills plus the
     # legend card's one entry per type. If the pills still
@@ -255,9 +280,19 @@ def test_clear_link_drops_only_the_user_filter(client):
     assert "view=week" in match.group(1)
 
 
+def _monday() -> str:
+    """Monday of the current week: the seed covers today ±20
+    days, so this week is always populated, whatever the date."""
+    from datetime import timedelta
+
+    today = date.today()
+    return (today - timedelta(days=today.weekday())).isoformat()
+
+
 def test_export_ics_matches_the_current_view(client):
     login(client)
-    response = client.get("/schedule/export.ics?view=week&week_start=2026-11-23")
+    monday = _monday()
+    response = client.get(f"/schedule/export.ics?view=week&week_start={monday}")
     assert response.status_code == 200
     assert response.mimetype == "text/calendar"
     assert (
@@ -269,8 +304,8 @@ def test_export_ics_matches_the_current_view(client):
     assert "PRODID:-//workspace-monitor//Schedule//EN" in body
     assert "BEGIN:VEVENT" in body and "END:VCALENDAR" in body
     assert "SUMMARY:Regular Shift" in body
-    assert "DTSTART:20261123T090000" in body
-    assert "DTEND:20261123T170000" in body
+    assert f"DTSTART:{monday.replace('-', '')}T090000" in body
+    assert f"DTEND:{monday.replace('-', '')}T170000" in body
     # CRLF line endings, no bare LF.
     assert "\n" not in body.replace("\r\n", "")
 
@@ -278,7 +313,8 @@ def test_export_ics_matches_the_current_view(client):
 def test_export_ics_respects_the_user_filter(client):
     login(client)
     response = client.get(
-        "/schedule/export.ics?view=week&week_start=2026-11-23" "&user_emails=jane.doe%40example.com"
+        f"/schedule/export.ics?view=week&week_start={_monday()}"
+        "&user_emails=jane.doe%40example.com"
     )
     body = response.get_data(as_text=True)
     assert "Jane Doe (jane.doe@example.com)" in body
@@ -288,7 +324,7 @@ def test_export_ics_respects_the_user_filter(client):
 
 def test_export_ics_standard_user_sees_only_own_events(client):
     login(client, "user@example.com")
-    response = client.get("/schedule/export.ics?view=week&week_start=2026-11-23")
+    response = client.get(f"/schedule/export.ics?view=week&week_start={_monday()}")
     body = response.get_data(as_text=True)
     assert "user@example.com" in body
     assert "jane.doe@example.com" not in body

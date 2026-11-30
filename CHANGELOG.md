@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.5.1 — 2026-11-29
+
+### Fixed
+
+- **Pill test only passed on weekends:** the demo seed creates
+  a Weekend Support event only when today is a weekend
+  (offsets 0 and 14 share today's weekday), so the kanban
+  pill test failed on a Monday with no weekend pill to assert
+  on. The test now inserts its own Weekend Support on this
+  week's Sunday. Two more date-fragile tests fixed in the same
+  pass: the month-grid test computed its row count from the
+  calendar instead of hardcoding November 2026 (6 rows), and
+  the .ics tests use Monday of the current week instead of a
+  hardcoded 2026-11-23 that the seed would stop covering.
+  No app code changed.
+
 ## 3.5.0 — 2026-11-29
 
 ### Added
