@@ -8,6 +8,11 @@
 {% block content %}
 <h1>Clock-in Attendance Explorer</h1>
 
+{# Clock in/out and the map sit side by side on wide screens
+   (col-lg-6) and stack on narrow ones; with no pins to show
+   the clock card takes the full width. #}
+<div class="row">
+  <div class="{% if markers %}col-lg-6{% endif %}">
     {% call card("Clock in / out") %}
 {# The two forms hold only fields; the buttons live in one shared
    toolbar below and submit their form via the form="…" attribute,
@@ -31,6 +36,93 @@
 {% else %}<p class="text-muted mt-3 mb-0">You are not currently clocked in.</p>{% endif %}
 
     {% endcall %}
+  </div>
+  {% if markers %}
+  <div class="col-lg-6">
+    {% call card("Clock-in map") %}
+<div id="map" style="height: 400px;"></div>
+<script>
+  // The initial view, and the view the reset button restores.
+  var HOME_VIEW = {center: [38.3, -77.8], zoom: 8};
+  var map = L.map('map').setView(HOME_VIEW.center, HOME_VIEW.zoom);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19}).addTo(map);
+  // Home button (top left, under the zoom controls): restores the
+  // initial centre and zoom after the map has been panned or zoomed.
+  var HomeControl = L.Control.extend({
+    options: {position: 'topleft'},
+    onAdd: function (map) {
+      var container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+      var link = L.DomUtil.create('a', '', container);
+      link.href = '#';
+      link.title = 'Reset map view';
+      link.setAttribute('role', 'button');
+      link.innerHTML = '<i class="bi bi-house-fill"></i>';
+      L.DomEvent.disableClickPropagation(container);
+      L.DomEvent.on(link, 'click', function (e) {
+        L.DomEvent.preventDefault(e);
+        map.setView(HOME_VIEW.center, HOME_VIEW.zoom);
+      });
+      return container;
+    }
+  });
+  map.addControl(new HomeControl());
+  // Locate button (top left, under the home button): the map's
+  // own "Use my location" — fills the clock-in latitude and
+  // longitude, pans the map to where you are, and drops a
+  // "You are here" marker (moved, not duplicated, on repeat).
+  function locateMe() {
+    if (!navigator.geolocation) { alert('Geolocation is not supported by this browser.'); return; }
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var lat = pos.coords.latitude, lon = pos.coords.longitude;
+      document.getElementById('latitude').value = lat;
+      document.getElementById('longitude').value = lon;
+      map.setView([lat, lon], 13);
+      if (window._youMarker) {
+        window._youMarker.setLatLng([lat, lon]);
+      } else {
+        window._youMarker = L.circleMarker([lat, lon], {radius: 8, color: '#0d6efd', weight: 2, fillColor: '#0d6efd', fillOpacity: 0.8}).addTo(map).bindPopup("You are here");
+      }
+      window._youMarker.openPopup();
+    }, function () { alert('Could not get your location.'); });
+  }
+  var LocateControl = L.Control.extend({
+    options: {position: 'topleft'},
+    onAdd: function (map) {
+      var container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
+      var link = L.DomUtil.create('a', '', container);
+      link.href = '#';
+      link.title = 'Show my location';
+      link.setAttribute('role', 'button');
+      link.innerHTML = '<i class="bi bi-crosshair"></i>';
+      L.DomEvent.disableClickPropagation(container);
+      L.DomEvent.on(link, 'click', function (e) {
+        L.DomEvent.preventDefault(e);
+        locateMe();
+      });
+      return container;
+    }
+  });
+  map.addControl(new LocateControl());
+  // Real map pins, not dots: a pin-shaped SVG coloured per user,
+  // served as a data URI so the freeze stays self-contained.
+  function pinIcon(color) {
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 36"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 24 12 24s12-15 12-24C24 5.4 18.6 0 12 0z" fill="' + color + '"/><circle cx="12" cy="12" r="5" fill="#fff"/></svg>';
+    return L.icon({iconUrl: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), iconSize: [24, 36], iconAnchor: [12, 36], popupAnchor: [0, -34]});
+  }
+  {% for m in markers %}
+  L.marker([{{ m.lat }}, {{ m.lon }}], {icon: pinIcon("{{ m.color }}")}).addTo(map).bindPopup("<strong>{{ m.name }}</strong><br>{{ m.email }}<br>{{ m.time }} UTC");
+  {% endfor %}
+</script>
+<div class="mt-3">
+  {% for item in legend %}
+  <span class="me-3"><span class="user-dot" style="background-color: {{ item.color }};"></span>{{ item.name }} ({{ item.email }})</span>
+  {% endfor %}
+  <p class="text-muted mt-2 mb-0">Each user has one pin colour. Up to 200 most recent pins shown.</p>
+</div>
+    {% endcall %}
+  </div>
+  {% endif %}
+</div>
     {% call card("Attendance records") %}
 <form method="get" action="{{ url_for('attendance.attendance') }}" class="row g-2 align-items-end mb-3">
   <div class="col-md-4">
@@ -100,54 +192,12 @@
 {% endif %}
 
     {% endcall %}
-{% if markers %}
-    {% call card("Clock-in map") %}
-<div id="map" style="height: 400px;"></div>
 <script>
-  // The initial view, and the view the reset button restores.
-  var HOME_VIEW = {center: [38.3, -77.8], zoom: 8};
-  var map = L.map('map').setView(HOME_VIEW.center, HOME_VIEW.zoom);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19}).addTo(map);
-  // Home button (top left, under the zoom controls): restores the
-  // initial centre and zoom after the map has been panned or zoomed.
-  var HomeControl = L.Control.extend({
-    options: {position: 'topleft'},
-    onAdd: function (map) {
-      var container = L.DomUtil.create('div', 'leaflet-bar leaflet-control');
-      var link = L.DomUtil.create('a', '', container);
-      link.href = '#';
-      link.title = 'Reset map view';
-      link.setAttribute('role', 'button');
-      link.innerHTML = '<i class="bi bi-house-fill"></i>';
-      L.DomEvent.disableClickPropagation(container);
-      L.DomEvent.on(link, 'click', function (e) {
-        L.DomEvent.preventDefault(e);
-        map.setView(HOME_VIEW.center, HOME_VIEW.zoom);
-      });
-      return container;
-    }
-  });
-  map.addControl(new HomeControl());
-  // Real map pins, not dots: a pin-shaped SVG coloured per user,
-  // served as a data URI so the freeze stays self-contained.
-  function pinIcon(color) {
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 36"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 24 12 24s12-15 12-24C24 5.4 18.6 0 12 0z" fill="' + color + '"/><circle cx="12" cy="12" r="5" fill="#fff"/></svg>';
-    return L.icon({iconUrl: 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), iconSize: [24, 36], iconAnchor: [12, 36], popupAnchor: [0, -34]});
-  }
-  {% for m in markers %}
-  L.marker([{{ m.lat }}, {{ m.lon }}], {icon: pinIcon("{{ m.color }}")}).addTo(map).bindPopup("<strong>{{ m.name }}</strong><br>{{ m.email }}<br>{{ m.time }} UTC");
-  {% endfor %}
-</script>
-<div class="mt-3">
-  {% for item in legend %}
-  <span class="me-3"><span class="user-dot" style="background-color: {{ item.color }};"></span>{{ item.name }} ({{ item.email }})</span>
-  {% endfor %}
-  <p class="text-muted mt-2 mb-0">Each user has one pin colour. Up to 200 most recent pins shown.</p>
-</div>
-    {% endcall %}
-{% endif %}
-<script>
+  // "Use my location" shares the map's locate function when the
+  // map is on the page (it pans the map too); with no map it
+  // just fills the fields.
   document.getElementById('use-location').addEventListener('click', function () {
+    if (typeof locateMe === 'function') { locateMe(); return; }
     if (!navigator.geolocation) { alert('Geolocation is not supported by this browser.'); return; }
     navigator.geolocation.getCurrentPosition(function (pos) {
       document.getElementById('latitude').value = pos.coords.latitude;

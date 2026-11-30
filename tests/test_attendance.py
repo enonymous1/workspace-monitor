@@ -132,7 +132,10 @@ def test_map_pins_coloured_per_user(client):
     login(client)
     html = _html(client, "/attendance?per_page=100")
     assert "L.marker(" in html
-    assert "L.circleMarker" not in html
+    # Pins are real pins, not dots; the only circleMarker is the
+    # "You are here" dot from the locate button, not a pin.
+    assert html.count("L.circleMarker") == 1
+    assert "L.circleMarker([lat, lon]" in html
     colours = set(re.findall(r'pinIcon\("(#[0-9a-f]{6})"\)', html))
     assert len(colours) > 1, "every pin has the same colour"
     # Deterministic by roster order: every demo user gets a
@@ -156,3 +159,40 @@ def test_map_has_home_reset_button(client):
     # The reset restores the same view the map starts at.
     assert "HOME_VIEW = {center: [38.3, -77.8], zoom: 8}" in html
     assert "map.setView(HOME_VIEW.center, HOME_VIEW.zoom)" in html
+
+
+def test_clock_card_and_map_are_side_by_side(client):
+    """Clock in/out and the map share one row, half-width each
+    on wide screens (col-lg-6 stacks below 992px); the records
+    card stays full-width underneath."""
+    login(client)
+    html = _html(client, "/attendance?per_page=100")
+    assert html.count('class="col-lg-6"') == 2
+    row = html.index('<div class="row">')
+    clock = html.index("Clock in / out")
+    map_card = html.index("Clock-in map")
+    records = html.index("Attendance records")
+    assert row < clock < map_card < records
+    # With no pins to show there is no map column and the clock
+    # card takes the full width.
+    empty = _html(client, "/attendance?status=open")
+    assert "Clock-in map" not in empty
+    assert 'class="col-lg-6"' not in empty
+
+
+def test_map_has_locate_button(client):
+    """A crosshair button on the map itself, sharing the
+    "Use my location" behaviour: fill the clock-in fields and
+    pan the map to where you are."""
+    login(client)
+    html = _html(client, "/attendance?per_page=100")
+    assert "Show my location" in html
+    assert "bi-crosshair" in html
+    assert "function locateMe()" in html
+    assert "You are here" in html
+    # The locate pans the map in close and marks the spot.
+    assert "map.setView([lat, lon], 13)" in html
+    assert "L.circleMarker([lat, lon]" in html
+    # "Use my location" calls the same function when the map
+    # is on the page, so the two never drift apart.
+    assert "typeof locateMe === 'function'" in html

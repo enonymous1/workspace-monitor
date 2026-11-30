@@ -1,5 +1,27 @@
 # Changelog
 
+## 3.5.2 — 2026-11-29
+
+### Changed
+
+- **Clock in/out and the map are side by side:** the two
+  cards share one row, half-width each on wide screens, and
+  stack on narrow ones (below 992px). With no pins to show
+  the clock card takes the full width. The records table
+  stays full-width underneath.
+
+### Added
+
+- **GPS button on the map:** a crosshair control under the
+  home button, sharing the "Use my location" behaviour — it
+  fills the clock-in latitude and longitude, pans the map to
+  where you are (zoom 13), and drops a "You are here" marker
+  that moves instead of duplicating on repeat. "Use my
+  location" now calls the same function, so it pans the map
+  too. Works on the frozen site as well (geolocation and the
+  pan run in the browser; Clock In itself still does not
+  submit there).
+
 ## 3.5.1 — 2026-11-29
 
 ### Fixed
