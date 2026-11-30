@@ -26,11 +26,22 @@ from __future__ import annotations
 import sqlite3
 from datetime import date, datetime, timezone
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+import requests
+from flask import (
+    Blueprint,
+    current_app,
+    flash,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    url_for,
+)
 
 from workspace_monitor.auth import is_privileged
 from workspace_monitor.database import get_db_connection
 from workspace_monitor.helpers import get_current_user, login_required
+from workspace_monitor.services import get_coordinates
 from workspace_monitor.user_colors import build_user_colors
 
 bp = Blueprint("attendance", __name__)
@@ -167,6 +178,37 @@ def attendance():
             "SELECT id FROM attendance WHERE user_email = ? AND clock_out_time IS NULL",
             (user["email"],),
         ).fetchone()
+        # Known locations for the clock-in dropdown: the most
+        # recent coordinates for each name people have clocked
+        # in at. Standard users see only their own rows'
+        # locations, same as the records list — a location name
+        # is a workplace, but the scoping rule stays uniform.
+        loc_conditions = [
+            "location_name != ''",
+            "latitude IS NOT NULL",
+            "longitude IS NOT NULL",
+        ]
+        loc_params: list = []
+        if not privileged:
+            loc_conditions.append("user_email = ?")
+            loc_params.append(user["email"])
+        loc_rows = conn.execute(
+            "SELECT location_name, latitude, longitude FROM attendance WHERE "
+            + " AND ".join(loc_conditions)
+            + " ORDER BY clock_in_time DESC",
+            loc_params,
+        ).fetchall()
+        seen: dict[str, dict] = {}
+        for r in loc_rows:
+            seen.setdefault(
+                r["location_name"],
+                {
+                    "name": r["location_name"],
+                    "latitude": r["latitude"],
+                    "longitude": r["longitude"],
+                },
+            )
+        known_locations = list(seen.values())
     finally:
         conn.close()
 
@@ -249,6 +291,7 @@ def attendance():
         status=status,
         sort=sort,
         load_more_url=load_more_url,
+        known_locations=known_locations,
     )
 
 
@@ -290,6 +333,30 @@ def clock_in():
         conn.close()
     flash(f"Clocked in at {now} UTC.", "success")
     return redirect(url_for("attendance.attendance"))
+
+
+@bp.route("/attendance/geocode")
+@login_required
+def geocode():
+    """Look up one address (Nominatim, same service as the
+    Distance page) for the clock-in address search. Returns
+    JSON; the page fills lat/lng from it and takes the
+    location name from the typed query — the typed address
+    is a better location name than Nominatim's long display
+    name."""
+    query = (request.args.get("q") or "").strip()
+    if not query:
+        return jsonify({"error": "Type an address to search."}), 400
+    try:
+        coords = get_coordinates(query, current_app.config["WM_TIMEOUT"])
+    except requests.RequestException:
+        return (
+            jsonify({"error": "Address lookup failed — check your connection and try again."}),
+            502,
+        )
+    if coords is None:
+        return jsonify({"error": "No match for that address."}), 404
+    return jsonify({"latitude": coords[0], "longitude": coords[1]})
 
 
 @bp.route("/attendance/clock-out", methods=["POST"])

@@ -25,11 +25,33 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
   <label>Latitude <input type="number" step="any" name="latitude" id="latitude" required class="form-control"></label>
   <label>Longitude <input type="number" step="any" name="longitude" id="longitude" required class="form-control"></label>
-  <label>Location name <input type="text" name="location_name" value="Mobile Capture" class="form-control"></label>
+  {# list="known-locations": an editable dropdown — pick a
+     place you have clocked in at before and its most recent
+     coordinates fill in (script below); typing a new name
+     leaves the coordinates alone. #}
+  <label>Location name <input type="text" name="location_name" id="location_name" value="Mobile Capture" list="known-locations" class="form-control"></label>
+  {% if known_locations %}
+  <datalist id="known-locations">
+    {% for loc in known_locations %}
+    <option value="{{ loc.name }}" data-lat="{{ loc.latitude }}" data-lng="{{ loc.longitude }}"></option>
+    {% endfor %}
+  </datalist>
+  {% endif %}
 </form>
 <form id="clockout-form" method="post" action="{{ url_for('attendance.clock_out') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 </form>
+{# Address search sits outside both forms on purpose: it
+   must not submit the clock-in form, and its field is not
+   posted. One lookup fills the coordinates and the location
+   name (the typed address); on the frozen demo the lookup
+   has no server, and the script says so instead of failing
+   silently. #}
+<div class="d-flex flex-wrap gap-2 mt-2">
+  <input type="text" id="address-search" placeholder="Search an address…" aria-label="Search an address" class="form-control" style="max-width: 320px;">
+  <button type="button" id="address-search-btn" class="btn btn-outline-secondary">Find address</button>
+</div>
+<p id="address-search-status" class="text-muted small mt-1 mb-0" aria-live="polite"></p>
 <div class="d-flex flex-wrap gap-2">
   <button type="submit" form="clockin-form" class="btn btn-success" {% if open_shift %}disabled{% endif %}><i class="bi bi-box-arrow-in-right"></i> Clock In</button>
   <button type="button" id="use-location" class="btn btn-outline-secondary"><i class="bi bi-geo-alt"></i> Use my location</button>
@@ -258,6 +280,54 @@
       document.getElementById('latitude').value = pos.coords.latitude;
       document.getElementById('longitude').value = pos.coords.longitude;
     });
+  });
+  // Known locations: picking a name from the datalist fills
+  // its most recent coordinates. Typing a new name leaves
+  // the coordinates alone.
+  var locationName = document.getElementById('location_name');
+  var knownList = document.getElementById('known-locations');
+  if (locationName && knownList) {
+    locationName.addEventListener('input', function () {
+      var options = knownList.querySelectorAll('option');
+      for (var i = 0; i < options.length; i++) {
+        if (options[i].value === locationName.value) {
+          document.getElementById('latitude').value = options[i].getAttribute('data-lat');
+          document.getElementById('longitude').value = options[i].getAttribute('data-lng');
+          return;
+        }
+      }
+    });
+  }
+  // Address search: one lookup fills the coordinates and the
+  // location name (the typed address), and pans the map when
+  // it is on the page.
+  var addressSearch = document.getElementById('address-search');
+  var addressBtn = document.getElementById('address-search-btn');
+  var addressStatus = document.getElementById('address-search-status');
+  function runAddressSearch() {
+    var q = addressSearch.value.trim();
+    if (!q) { addressStatus.textContent = 'Type an address to search.'; return; }
+    addressStatus.textContent = 'Searching…';
+    fetch('{{ url_for('attendance.geocode') }}?q=' + encodeURIComponent(q))
+      .then(function (resp) {
+        return resp.json().then(function (body) { return {ok: resp.ok, body: body}; });
+      })
+      .then(function (result) {
+        if (!result.ok) {
+          addressStatus.textContent = result.body.error || 'Address lookup failed.';
+          return;
+        }
+        document.getElementById('latitude').value = result.body.latitude;
+        document.getElementById('longitude').value = result.body.longitude;
+        locationName.value = q;
+        addressStatus.textContent = 'Found: ' + result.body.latitude + ', ' + result.body.longitude + '.';
+        if (typeof map !== 'undefined') { map.setView([result.body.latitude, result.body.longitude], 13); }
+      })
+      .catch(function () { addressStatus.textContent = 'Address lookup needs the live app — run it locally.'; });
+  }
+  addressBtn.addEventListener('click', runAddressSearch);
+  addressSearch.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); runAddressSearch(); }
   });
 </script>
 {% endblock %}

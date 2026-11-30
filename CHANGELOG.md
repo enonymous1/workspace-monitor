@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.6.6 — 2026-11-30
+
+### Added
+
+- **Clock-in location name is now an editable dropdown of
+  known locations.** The clock-in form's Location name
+  field takes a datalist fed by the places people have
+  clocked in at before (most recent coordinates per name);
+  picking one fills the latitude and longitude in the
+  same tap, so regular sites need no hand-typed
+  coordinates and no more "Stafford Hub" vs "stafford
+  hub" duplicates. Typing a new name leaves the
+  coordinates alone. Standard users see only their own
+  rows' locations. Works on the frozen Pages copy too —
+  the list and the fill are all in the page.
+- **Clock-in address search.** A "Find address" box under
+  the clock-in form looks the typed address up (Nominatim,
+  the same service as the Distance page) via a new
+  `GET /attendance/geocode` endpoint and fills the
+  coordinates, sets the location name to the typed
+  address, and pans the map to it. On the frozen Pages
+  copy there is no server, so the button says so
+  ("Address lookup needs the live app — run it
+  locally.") instead of failing silently.
+
 ## 3.6.5 — 2026-11-30
 
 ### Fixed

@@ -5,8 +5,86 @@ per-user coloured map pins."""
 from __future__ import annotations
 
 import re
+import sqlite3
 
+import requests
+
+import workspace_monitor.routes.attendance as attendance_routes
 from tests.conftest import login
+
+
+def test_clock_in_known_locations_dropdown(client):
+    """The location name is an editable dropdown (datalist)
+    of the places clocked in at before, each carrying its
+    most recent coordinates for the script to fill in.
+    Standard users see only their own rows' locations."""
+    login(client)
+    html = _html(client)
+    assert 'id="location_name"' in html
+    assert 'list="known-locations"' in html
+    assert 'id="known-locations"' in html
+    assert 'value="Stafford Hub"' in html
+    match = re.search(
+        r'<option value="Stafford Hub" data-lat="([\d.-]+)" data-lng="([\d.-]+)">', html
+    )
+    assert match, "Stafford Hub option carries no coordinates"
+    lat, lon = float(match.group(1)), float(match.group(2))
+    assert -90 <= lat <= 90 and -180 <= lon <= 180
+    # One option per distinct location in the seeded data.
+    db_path = client.application.config["WM_DB_PATH"]
+    conn = sqlite3.connect(db_path)
+    try:
+        expected = conn.execute("SELECT COUNT(DISTINCT location_name) FROM attendance").fetchone()[
+            0
+        ]
+    finally:
+        conn.close()
+    datalist = re.search(r'<datalist id="known-locations">(.*?)</datalist>', html, re.S)
+    assert datalist
+    assert datalist.group(1).count("<option") == expected
+
+    login(client, "user@example.com")
+    html = _html(client)
+    datalist = re.search(r'<datalist id="known-locations">(.*?)</datalist>', html, re.S)
+    assert datalist
+    conn = sqlite3.connect(client.application.config["WM_DB_PATH"])
+    try:
+        expected = conn.execute(
+            "SELECT COUNT(DISTINCT location_name) FROM attendance"
+            " WHERE user_email = 'user@example.com'"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert datalist.group(1).count("<option") == expected
+
+
+def test_attendance_geocode_endpoint(client, monkeypatch):
+    """GET /attendance/geocode looks an address up via the
+    same Nominatim service as the Distance page (mocked
+    here) and returns JSON coordinates."""
+    login(client)
+    monkeypatch.setattr(attendance_routes, "get_coordinates", lambda q, timeout: (38.15, -77.71))
+    response = client.get("/attendance/geocode?q=Stafford+Courthouse")
+    assert response.status_code == 200
+    assert response.get_json() == {"latitude": 38.15, "longitude": -77.71}
+    assert client.get("/attendance/geocode").status_code == 400
+    assert client.get("/attendance/geocode?q=%20%20").status_code == 400
+
+    monkeypatch.setattr(attendance_routes, "get_coordinates", lambda q, timeout: None)
+    assert client.get("/attendance/geocode?q=Nowhere").status_code == 404
+
+    def _boom(q, timeout):
+        raise requests.RequestException("down")
+
+    monkeypatch.setattr(attendance_routes, "get_coordinates", _boom)
+    assert client.get("/attendance/geocode?q=Stafford").status_code == 502
+
+    # The address search UI is on the page: a search box and
+    # button outside the clock-in form, with a status line.
+    html = _html(client)
+    assert 'id="address-search"' in html
+    assert 'id="address-search-btn"' in html
+    assert 'id="address-search-status"' in html
 
 
 def _html(client, path="/attendance"):
