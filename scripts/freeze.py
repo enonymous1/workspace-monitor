@@ -98,15 +98,20 @@ PAGE_FILES = dict(PAGES)
 
 
 def schedule_anchor_pages(today: date) -> list[tuple[str, str]]:
-    """Previous/next schedule files, one pair per view.
+    """Previous/next schedule files, two pairs per view.
 
     The live app's prev/next step by the view's span, so the
     frozen copy needs the neighbouring anchors rendered too —
     otherwise prev/next point at the same file and do nothing.
-    The anchors come from the route's own _view_range, so the
-    frozen files are exactly the weeks the live buttons link
-    to; the current anchor is Monday of this week, the same
-    default the route uses.
+    Two steps either side, because one step is where the
+    demo's edge showed: with only ±1, the second click had
+    nowhere to go and fell back to the current week, which
+    read as the page auto-resetting to today. Beyond ±2 the
+    prev/next links are disabled (see rewrite_html) instead
+    of resetting. The anchors come from the route's own
+    _view_range, so the frozen files are exactly the weeks
+    the live buttons link to; the current anchor is Monday
+    of this week, the same default the route uses.
     """
     from workspace_monitor.routes.schedule import _view_range
 
@@ -114,12 +119,20 @@ def schedule_anchor_pages(today: date) -> list[tuple[str, str]]:
     pages: list[tuple[str, str]] = []
     for view in ("week", "month", "list"):
         _, _, prev_anchor, next_anchor = _view_range(view, anchor)
+        _, _, prev2_anchor, _ = _view_range(view, prev_anchor)
+        _, _, _, next2_anchor = _view_range(view, next_anchor)
         stem = "schedule" if view == "week" else f"schedule-{view}"
+        pages.append(
+            (f"/schedule?view={view}&week_start={prev2_anchor.isoformat()}", f"{stem}-prev2.html")
+        )
         pages.append(
             (f"/schedule?view={view}&week_start={prev_anchor.isoformat()}", f"{stem}-prev.html")
         )
         pages.append(
             (f"/schedule?view={view}&week_start={next_anchor.isoformat()}", f"{stem}-next.html")
+        )
+        pages.append(
+            (f"/schedule?view={view}&week_start={next2_anchor.isoformat()}", f"{stem}-next2.html")
         )
     return pages
 
@@ -149,6 +162,17 @@ def role_href_map(role: str, pages: list[tuple[str, str]] | None = None) -> dict
     return mapping
 
 
+def _schedule_key(view: str, week_start: str) -> tuple[str, str]:
+    """(view, week_start) lookup key. Month anchors are the
+    1st of the month either way: the route accepts any day in
+    the month, so a link may carry the Monday (the
+    current-week anchor) or the 1st for the same month —
+    both must map to the same frozen file."""
+    if view == "month":
+        return (view, week_start[:7] + "-01")
+    return (view, week_start)
+
+
 def schedule_files_for_role(
     role: str, pages: list[tuple[str, str]], today: date
 ) -> dict[tuple[str, str], str]:
@@ -170,7 +194,7 @@ def schedule_files_for_role(
         query = urllib.parse.parse_qs(urllib.parse.urlparse(route).query)
         view = query.get("view", ["week"])[0]
         week_start = query.get("week_start", [anchor.isoformat()])[0]
-        mapping[(view, week_start)] = role_filename(filename, role)
+        mapping[_schedule_key(view, week_start)] = role_filename(filename, role)
     return mapping
 
 
@@ -587,6 +611,16 @@ def rewrite_html(
     # onsubmit guard below would block its fallback submit
     # anyway). The markers live in templates/schedule.html.
     html = re.sub(r"<!-- LIVE-ONLY-START -->.*?<!-- LIVE-ONLY-END -->", "", html, flags=re.S)
+    # The editor's instruction in the Filters card promises
+    # click-to-add/edit, but the frozen copy has no editor —
+    # the controls are stripped by the LIVE-ONLY pass above.
+    # Say so instead of leaving a promise the page cannot
+    # keep. (The Standard render's "Read-only calendar for
+    # your role" is already true on the freeze, so it stays.)
+    html = html.replace(
+        "Click a day to add an event, or an event to edit or delete it.",
+        "The schedule editor needs the live app — this preview is read-only.",
+    )
     # The editor's clickable events (event-open + the
     # data-event-* attributes the editor script reads) are
     # live-only too: without the script the class is a dead
@@ -608,13 +642,44 @@ def rewrite_html(
     # nothing.
     suffix = "" if role in (None, "admin") else f"-{role}"
     if schedule_files is not None:
+        # Prev/next first: these are the only links with the
+        # schedule-nav class. A week_start inside the frozen
+        # set goes to its file; outside it (beyond the ±2
+        # anchors) the link is disabled with a title saying
+        # why — it must never fall back to the current file,
+        # which read as the page auto-resetting to this week.
+        # This runs before the generic pass below, whose
+        # hrefs no longer match a rewritten nav link.
+        def _schedule_nav(match):
+            view, week_start, label = match.group(1), match.group(2), match.group(3)
+            target = schedule_files.get(_schedule_key(view, week_start))
+            if target is not None:
+                return f'<a class="btn btn-link schedule-nav" href="{target}">{label}</a>'
+            span = {"week": "two weeks", "month": "two months", "list": "two months"}.get(
+                view, "two steps"
+            )
+            return (
+                '<a class="btn btn-link schedule-nav disabled" href="#"'
+                ' onclick="return false;" tabindex="-1" aria-disabled="true"'
+                f' title="Frozen demo: only {span} either side — run the live app to go further.">'
+                f"{label}</a>"
+            )
+
+        html = re.sub(
+            r'<a class="btn btn-link schedule-nav" href="/schedule\?view=(week|month|list)(?:&amp;|&)week_start=(\d{4}-\d{2}-\d{2})[^"]*">(‹ Previous|Next ›)</a>',
+            _schedule_nav,
+            html,
+        )
+
         # Anchor-aware: a link's week_start picks its file, so
         # prev/next step to the neighbouring anchor instead of
-        # the current file. A week_start outside the frozen set
+        # the current file. What is left here are the view
+        # pills and Clear, whose week_start is always the
+        # current anchor — a week_start outside the frozen set
         # falls back to the current file for that view.
         def _schedule_href(match):
             view, week_start = match.group(1), match.group(2)
-            target = schedule_files.get((view, week_start))
+            target = schedule_files.get(_schedule_key(view, week_start))
             if target is None:
                 stem = "schedule" if view == "week" else f"schedule-{view}"
                 target = f"{stem}{suffix}.html"

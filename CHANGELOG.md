@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.7.2 — 2026-11-30
+
+### Fixed
+
+- **Frozen prev/next no longer auto-reset to this week.**
+  With only ±1 anchors, the second click had nowhere to go
+  and fell back to the current week's file — it read as the
+  page jumping back to 11/30/2026. The freeze now renders
+  ±2 anchors per view (week/month/list), and beyond them
+  the prev/next link is disabled with a title saying why
+  ("Frozen demo: only two weeks either side — run the live
+  app to go further.") instead of resetting. The live app
+  never had this bug — its prev/next step without limit —
+  and the frozen date picker still covers one step either
+  side (it resets the field outside that span, as before).
+- **Frozen Filters card no longer promises the editor.**
+  The live instruction ("Click a day to add an event, or
+  an event to edit or delete it.") showed on the frozen
+  site, where the editor controls are stripped and nothing
+  is clickable. The freeze now rewrites it to "The
+  schedule editor needs the live app — this preview is
+  read-only." The live editor itself works (verified: a
+  click on an event opens the editor modal).
+- **Month-anchor mismatch found while fixing the above:**
+  a month link may carry the Monday or the 1st for the
+  same month, and the frozen mapping only knew the
+  Monday — the October page's Next link wrongly disabled
+  itself. Month keys are now normalized to the 1st in
+  `schedule_files_for_role` and in both link rewrites.
+
 ## 3.7.1 — 2026-11-30
 
 ### Changed

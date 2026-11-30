@@ -237,8 +237,12 @@ def test_freeze_schedule_views_are_separate_pages(tmp_path, monkeypatch):
 def test_freeze_schedule_prev_next_step_to_real_weeks(tmp_path, monkeypatch):
     """Prev/next on the frozen site step to the neighbouring
     anchor for real — they used to point at the same file and
-    do nothing. Anchors are derived from today's date, never
-    hardcoded (the seed and the freeze both anchor on today)."""
+    do nothing. Two steps either side: with only ±1, the
+    second click fell back to the current week and read as
+    the page auto-resetting to today. Beyond ±2 the link is
+    disabled with a title saying why, never a reset.
+    Anchors are derived from today's date, never hardcoded
+    (the seed and the freeze both anchor on today)."""
     from datetime import date, timedelta
 
     repo_root = Path(__file__).resolve().parent.parent
@@ -261,6 +265,31 @@ def test_freeze_schedule_prev_next_step_to_real_weeks(tmp_path, monkeypatch):
     # The neighbouring weeks link back to this week.
     assert 'href="schedule.html"' in prev
     assert 'href="schedule.html"' in nxt
+    # Two steps out exist, valued at their anchors, and link
+    # one step back in — the second click lands for real.
+    prev2 = (out_dir / "schedule-prev2.html").read_text(encoding="utf-8")
+    nxt2 = (out_dir / "schedule-next2.html").read_text(encoding="utf-8")
+    assert f'value="{(monday - timedelta(days=14)).isoformat()}"' in prev2
+    assert f'value="{(monday + timedelta(days=14)).isoformat()}"' in nxt2
+    assert 'href="schedule-prev.html"' in prev2
+    assert 'href="schedule-next.html"' in nxt2
+    # The third step has nowhere to go: the link is disabled
+    # with the reason in its title — it must NOT fall back to
+    # schedule.html (the old auto-reset to this week). The
+    # regexes below pin the nav links themselves; the sidebar
+    # still links to schedule.html, so no blanket assert.
+    assert re.search(
+        r'<a class="btn btn-link schedule-nav disabled" href="#"'
+        r' onclick="return false;" tabindex="-1" aria-disabled="true"'
+        r' title="Frozen demo: only two weeks either side[^"]*">Next ›</a>',
+        nxt2,
+    )
+    assert re.search(
+        r'<a class="btn btn-link schedule-nav disabled" href="#"'
+        r' onclick="return false;" tabindex="-1" aria-disabled="true"'
+        r' title="Frozen demo: only two weeks either side[^"]*">‹ Previous</a>',
+        prev2,
+    )
     # Month and List step by their own spans, and every anchor
     # file still filters in the browser.
     from workspace_monitor.routes.schedule import _step_month
@@ -279,9 +308,31 @@ def test_freeze_schedule_prev_next_step_to_real_weeks(tmp_path, monkeypatch):
     # the anchor date of each file.
     assert f'value="{(monday - timedelta(days=30)).isoformat()}"' in list_prev
     assert f'value="{(monday + timedelta(days=30)).isoformat()}"' in list_next
-    for page in (prev, nxt, month_prev, month_next, list_prev, list_next):
+    for page in (prev, nxt, prev2, nxt2, month_prev, month_next, list_prev, list_next):
         assert "applyFilter" in page
         assert "LIVE-ONLY-START" not in page
+
+
+def test_freeze_schedule_editor_text_is_honest(tmp_path, monkeypatch):
+    """The frozen Filters card must not promise the editor:
+    the live instruction ("Click a day to add an event…")
+    is replaced with the read-only line, since the frozen
+    copy has no editor controls at all."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+    for name in ("schedule.html", "schedule-month.html", "schedule-list.html"):
+        html = (out_dir / name).read_text(encoding="utf-8")
+        assert "Click a day to add an event" not in html
+        assert "The schedule editor needs the live app" in html
+    # The Standard render's read-only line was already true
+    # and is untouched.
+    std = (out_dir / "schedule-standard.html").read_text(encoding="utf-8")
+    assert "Read-only calendar for your role" in std
 
 
 def test_freeze_attendance_works_in_browser(tmp_path, monkeypatch):
