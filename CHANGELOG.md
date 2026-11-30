@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.6.1 — 2026-11-29
+
+### Fixed
+
+- **Date-fragile freeze test (test-only, no app change):**
+  `test_freeze_view_as_toggle` asserted the Standard `.ics`
+  holds exactly 8 events — true on Sundays, false on
+  Mondays. The seed's fortnightly Weekend Support falls in
+  the default week only when today is a weekend day, so the
+  Standard user has 8 events on Sun 2026-11-29 and 7 on Mon
+  2026-11-30; the app is correct on both days, the hardcoded
+  count was the bug (same trap as v3.5.1). The test now
+  asserts the `.ics` count equals the count of the Standard
+  user's events rendered on the frozen week page — the same
+  query, so the counts agree on any day. Proved with a
+  fake-day harness pinning `date.today()` to both days:
+  Sunday 8 == 8, Monday 7 == 7.
+
 ## 3.6.0 — 2026-11-29
 
 ### Added

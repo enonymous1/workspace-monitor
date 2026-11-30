@@ -111,7 +111,16 @@ def test_freeze_view_as_toggle(tmp_path, monkeypatch):
         encoding="utf-8"
     )
     ics = (out_dir / "schedule-standard.ics").read_bytes()
-    assert ics.count(b"BEGIN:VEVENT") == 8
+    # The .ics is the default week's export, the same query the
+    # week page renders — so the counts agree on any day of the
+    # week. Never hardcode the count: the seed's fortnightly
+    # Weekend Support falls in the week only when today is a
+    # weekend day (8 events on Sun 2026-11-29, 7 on Mon
+    # 2026-11-30 — the Monday run is what caught the hardcoded
+    # 8). Same trap as v3.5.1: a count the date-relative seed
+    # decides must be derived, not asserted literally.
+    assert ics.count(b"BEGIN:VEVENT") >= 1
+    assert ics.count(b"BEGIN:VEVENT") == std_week.count('data-user-email="user@example.com"')
     assert b"Standard User (user@example.com)" in ics
     assert b"Jane Doe" not in ics
     csv = (out_dir / "mileage-standard.csv").read_text(encoding="utf-8")
