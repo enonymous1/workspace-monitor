@@ -196,7 +196,9 @@ def test_freeze_schedule_views_are_separate_pages(tmp_path, monkeypatch):
     assert "Jane Doe" in month
     assert 'href="schedule.html"' in month
     lst = (out_dir / "schedule-list.html").read_text(encoding="utf-8")
-    assert "Events " in lst
+    # The title is the date picker now, not an "Events … to …"
+    # text — its value is the list's anchor date.
+    assert 'type="date" name="week_start"' in lst
     assert 'href="schedule.html"' in lst
     # The frozen schedule pages filter in the browser (no server
     # to submit to): every event carries data-user-email and the
@@ -252,8 +254,10 @@ def test_freeze_schedule_prev_next_step_to_real_weeks(tmp_path, monkeypatch):
     assert 'href="schedule-next.html"' in week
     prev = (out_dir / "schedule-prev.html").read_text(encoding="utf-8")
     nxt = (out_dir / "schedule-next.html").read_text(encoding="utf-8")
-    assert f"Week of {(monday - timedelta(days=7)).isoformat()}" in prev
-    assert f"Week of {(monday + timedelta(days=7)).isoformat()}" in nxt
+    # The anchor weeks' titles are their date pickers now,
+    # valued at the anchor Monday of each week.
+    assert f'value="{(monday - timedelta(days=7)).isoformat()}"' in prev
+    assert f'value="{(monday + timedelta(days=7)).isoformat()}"' in nxt
     # The neighbouring weeks link back to this week.
     assert 'href="schedule.html"' in prev
     assert 'href="schedule.html"' in nxt
@@ -263,14 +267,18 @@ def test_freeze_schedule_prev_next_step_to_real_weeks(tmp_path, monkeypatch):
 
     month_prev = (out_dir / "schedule-month-prev.html").read_text(encoding="utf-8")
     month_next = (out_dir / "schedule-month-next.html").read_text(encoding="utf-8")
-    assert _step_month(monday, -1).strftime("%B %Y") in month_prev
-    assert _step_month(monday, 1).strftime("%B %Y") in month_next
+    # The anchor months' titles are their month pickers now,
+    # valued at the anchor month of each file.
+    assert f'value="{_step_month(monday, -1).strftime("%Y-%m")}"' in month_prev
+    assert f'value="{_step_month(monday, 1).strftime("%Y-%m")}"' in month_next
     assert 'href="schedule-month.html"' in month_prev
     assert 'href="schedule-month.html"' in month_next
     list_prev = (out_dir / "schedule-list-prev.html").read_text(encoding="utf-8")
     list_next = (out_dir / "schedule-list-next.html").read_text(encoding="utf-8")
-    assert f"Events {(monday - timedelta(days=30)).isoformat()} to " in list_prev
-    assert f"Events {(monday + timedelta(days=30)).isoformat()} to " in list_next
+    # The list titles are their date pickers now, valued at
+    # the anchor date of each file.
+    assert f'value="{(monday - timedelta(days=30)).isoformat()}"' in list_prev
+    assert f'value="{(monday + timedelta(days=30)).isoformat()}"' in list_next
     for page in (prev, nxt, month_prev, month_next, list_prev, list_next):
         assert "applyFilter" in page
         assert "LIVE-ONLY-START" not in page
@@ -356,6 +364,28 @@ def test_freeze_schedule_date_navigates(tmp_path, monkeypatch):
     week = (out_dir / "schedule.html").read_text(encoding="utf-8")
     assert "dateInput.addEventListener('change'" in week
     assert "a.schedule-nav" in week
+
+
+def test_freeze_schedule_has_no_editor(tmp_path, monkeypatch):
+    """The editor is LIVE-ONLY: the frozen schedule shows no
+    modal, no "+" buttons, and no clickable events (there is
+    no server to submit to), but the title date picker is
+    still there — the frozen date navigation needs it."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+    for name in ("schedule.html", "schedule-month.html", "schedule-list.html"):
+        html = (out_dir / name).read_text(encoding="utf-8")
+        assert "event-editor-modal" not in html
+        assert "event-add" not in html
+        assert "event-open" not in html
+        assert 'name="week_start"' in html
+    month = (out_dir / "schedule-month.html").read_text(encoding="utf-8")
+    assert 'type="month" name="week_start"' in month
 
 
 def test_freeze_home_shows_demo_data(tmp_path, monkeypatch):

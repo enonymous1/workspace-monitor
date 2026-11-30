@@ -27,18 +27,163 @@ def _day_cards(html):
     )
 
 
-def _week_cards(html):
-    return re.findall(r"Week of (\d{4}-\d{2}-\d{2})", html)
+def test_date_picker_is_the_content_card_title(client):
+    """The date picker moved out of the Filters card into the
+    content card's header: the title IS the picker. It is
+    still part of the filters form via form="schedule-filters",
+    so a change still refreshes the content card."""
+    login(client)
+    monday = _monday()
+    html = _html(client, f"/schedule?view=week&week_start={monday}")
+    content = html.split('id="schedule-content"', 1)[1]
+    match = re.search(
+        r'<input type="date" name="week_start" value="(\d{4}-\d{2}-\d{2})"'
+        r' form="schedule-filters"',
+        content,
+    )
+    assert match and match.group(1) == monday
+    # The Filters form itself holds no date input anymore.
+    form = re.search(r'<form[^>]*id="schedule-filters"[^>]*>(.*?)</form>', html, re.S)
+    assert form and 'name="week_start"' not in form.group(1)
+    # Month view: the title picker is a month input.
+    month = _html(client, "/schedule?view=month&week_start=2026-12-15")
+    mcontent = month.split('id="schedule-content"', 1)[1]
+    assert re.search(
+        r'<input type="month" name="week_start" value="2026-12"' r' form="schedule-filters"',
+        mcontent,
+    )
+    # List view: a date input again.
+    lst = _html(client, f"/schedule?view=list&week_start={monday}")
+    lcontent = lst.split('id="schedule-content"', 1)[1]
+    assert re.search(
+        r'<input type="date" name="week_start" value="' + monday + r'"' r' form="schedule-filters"',
+        lcontent,
+    )
+
+
+def test_schedule_editor_endpoints(client):
+    """Create / edit / delete: Admin and Supervisor only,
+    validated (person exists, title present, known type,
+    end after start), redirecting back to the same view and
+    anchor. Standard users get 403 on all three."""
+    login(client, "jane.doe@example.com")  # Supervisor
+    monday = _monday()
+    base = f"/schedule?view=week&week_start={monday}"
+    created = client.post(
+        "/schedule/events/new",
+        data={
+            "user_email": "john.smith@example.com",
+            "event_title": "Test Shift",
+            "event_type": "Work",
+            "date": monday,
+            "start_time": "08:00",
+            "end_time": "12:00",
+            "view": "week",
+            "week_start": monday,
+        },
+    )
+    assert created.status_code == 302
+    assert created.headers["Location"].endswith(base)
+    html = _html(client, base)
+    assert "Test Shift" in html
+    event_id = re.search(r'data-event-id="(\d+)"[^>]*data-event-title="Test Shift"', html)
+    assert event_id, "created event carries no editor data attributes"
+    event_id = event_id.group(1)
+
+    edited = client.post(
+        f"/schedule/events/{event_id}/edit",
+        data={
+            "user_email": "john.smith@example.com",
+            "event_title": "Test Shift Renamed",
+            "event_type": "Meeting",
+            "date": monday,
+            "start_time": "08:00",
+            "end_time": "12:00",
+            "view": "week",
+            "week_start": monday,
+        },
+    )
+    assert edited.status_code == 302
+    assert "Test Shift Renamed" in _html(client, base)
+    assert "Test Shift</span>" not in _html(client, base)
+
+    # Validation: end before start, unknown type, missing
+    # title, unknown person — all flash an error and change
+    # nothing (the renamed event is still there).
+    for bad in (
+        {"end_time": "07:00"},
+        {"event_type": "Not a type"},
+        {"event_title": ""},
+        {"user_email": "nobody@example.com"},
+    ):
+        data = {
+            "user_email": "john.smith@example.com",
+            "event_title": "Test Shift Renamed",
+            "event_type": "Meeting",
+            "date": monday,
+            "start_time": "08:00",
+            "end_time": "12:00",
+            "view": "week",
+            "week_start": monday,
+        }
+        data.update(bad)
+        response = client.post(f"/schedule/events/{event_id}/edit", data=data)
+        assert response.status_code == 302
+    assert "Test Shift Renamed" in _html(client, base)
+
+    # Unknown event ids 404; Standard users 403.
+    assert client.post("/schedule/events/99999/edit", data={}).status_code == 404
+    assert client.post("/schedule/events/99999/delete", data={}).status_code == 404
+    login(client, "user@example.com")
+    assert client.post("/schedule/events/new", data={}).status_code == 403
+    assert client.post(f"/schedule/events/{event_id}/edit", data={}).status_code == 403
+    assert client.post(f"/schedule/events/{event_id}/delete", data={}).status_code == 403
+
+    login(client)
+    deleted = client.post(
+        f"/schedule/events/{event_id}/delete",
+        data={"view": "week", "week_start": monday},
+    )
+    assert deleted.status_code == 302
+    assert "Test Shift Renamed" not in _html(client, base)
+
+
+def test_editor_modal_only_for_privileged(client):
+    """The editor modal, the "+" buttons, and the clickable
+    events exist for Admin/Supervisor only; Standard users
+    get the read-only page with none of them."""
+    login(client)
+    html = _html(client, "/schedule?view=week")
+    assert 'id="event-editor-modal"' in html
+    assert "event-add" in html
+    assert "event-open" in html
+    assert "Click a day to add an event" in html
+    assert 'id="event-editor-form"' in html
+    assert 'data-new-url="/schedule/events/new"' in html
+
+    login(client, "user@example.com")
+    html = _html(client, "/schedule?view=week")
+    assert 'id="event-editor-modal"' not in html
+    assert "event-add" not in html
+    assert "event-open" not in html
+    assert "Read-only calendar for your role" in html
 
 
 def test_default_view_is_week(client):
     login(client)
     html = _html(client)
-    assert "Week of" in html
+    # The title is the date picker now: its value is the
+    # week's Monday, not a "Week of …" text.
+    assert re.search(
+        r'<input type="date" name="week_start" value="\d{4}-\d{2}-\d{2}"',
+        html,
+    )
     # Kanban: 7 day-cards in one board, not 7 table rows.
     assert len(_day_cards(html)) == 7
     assert "schedule-kanban" in html
-    assert len(_week_cards(html)) == 1
+    # One title picker (the modal's hidden week_start is
+    # type="hidden", so only the picker matches this).
+    assert html.count('type="date" name="week_start"') == 1
     # The switcher offers three views, week active; the
     # 2-weeks view is gone (v3.6.3).
     for label in ("Week", "Month", "List"):
@@ -52,7 +197,10 @@ def test_month_is_a_calendar_grid(client):
     login(client)
     today = date.today()
     html = _html(client, "/schedule?view=month")
-    assert today.strftime("%B %Y") in html
+    # The title is the month picker now: its value is this
+    # month, not a "November 2026" text.
+    assert f'value="{today.strftime("%Y-%m")}"' in html
+    assert 'type="month" name="week_start"' in html
     # Seven weekday columns, Mon first.
     assert (
         "<th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th>"
@@ -122,7 +270,7 @@ def test_events_show_person_name_not_bare_email(client):
     # day-card and proved nothing. Tags are stripped first, so
     # the data-user-email attribute the freeze filter matches
     # on does not count as visible text.
-    blocks = re.findall(r'<p class="mb-2"[^>]*>(.*?)</p>', week, re.S)
+    blocks = re.findall(r'<p class="mb-2[^"]*"[^>]*>(.*?)</p>', week, re.S)
     assert blocks
     texts = [re.sub(r"<[^>]+>", "", block) for block in blocks]
     assert all("jane.doe@example.com" not in text for text in texts)
@@ -194,7 +342,7 @@ def test_kanban_pill_text_is_the_shift_not_the_type(client):
         week,
     )
     # The time range stays on the line below the pill.
-    blocks = re.findall(r'<p class="mb-2"[^>]*>(.*?)</p>', week, re.S)
+    blocks = re.findall(r'<p class="mb-2[^"]*"[^>]*>(.*?)</p>', week, re.S)
     assert blocks
     assert any("09:00–17:00" in block for block in blocks)
     assert any("11:00–12:00" in block for block in blocks)
@@ -231,9 +379,10 @@ def test_prev_next_are_link_buttons_in_the_content_card(client):
         html,
     )
     assert prev and nxt
-    # Order in the markup: Previous, then the centred title,
-    # then Next — all inside the one content card's header.
-    title = html.index("Week of ")
+    # Order in the markup: Previous, then the centred
+    # title (the date picker now), then Next — all inside
+    # the one content card's header.
+    title = html.index('name="week_start"')
     assert prev.start() < title < nxt.start()
     assert html.count('class="btn btn-link schedule-nav"') == 2
     assert html.count('class="card-header card-header-schedule-nav"') == 1
@@ -281,6 +430,9 @@ def test_filters_auto_apply_without_a_show_button(client):
     assert "history.pushState" in html
     assert "popstate" in html
     assert "form.submit()" in html
+    # The month picker's "YYYY-MM" value is normalized to
+    # the 1st in the refresh URL, like prev/next produce.
+    assert 'start + "-01"' in html
     assert (
         '<noscript><button type="submit" class="btn btn-primary">Apply filters</button></noscript>'
         in html
@@ -314,7 +466,7 @@ def test_filter_is_toggle_chips_not_a_multiselect(client):
         client,
         "/schedule?view=week&user_emails=jane.doe%40example.com&user_emails=john.smith%40example.com",
     )
-    blocks = re.findall(r'<p class="mb-2"[^>]*>(.*?)</p>', filtered, re.S)
+    blocks = re.findall(r'<p class="mb-2[^"]*"[^>]*>(.*?)</p>', filtered, re.S)
     assert blocks
     texts = [re.sub(r"<[^>]+>", "", block) for block in blocks]
     assert any("Jane Doe" in text for text in texts)

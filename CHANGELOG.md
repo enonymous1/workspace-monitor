@@ -1,5 +1,45 @@
 # Changelog
 
+## 3.7.0 — 2026-11-30
+
+### Added
+
+- **The schedule date picker moved into the content card's
+  header: the title IS the picker.** A date input in
+  week/list views, a month input in month view, sitting
+  between ‹ Previous and Next › (centred, 0.0 px off).
+  It is still part of the Filters form via
+  `form="schedule-filters"`, so a change refreshes just
+  the content card with no full-page reload; the live
+  refresh script is delegated on the document now (an
+  external input's change does not bubble to its form)
+  and normalizes a month picker's "YYYY-MM" to the 1st
+  in the URL, like prev/next produce. The Filters card
+  is now just view, users, and actions.
+- **Schedule editor: add, edit, and delete events.**
+  Admin/Supervisor only (Standard stays read-only).
+  Click a day's "+" button to add (date prefilled,
+  09:00–17:00 default), or click an event to edit or
+  delete it (confirm on delete). One Bootstrap modal;
+  new endpoints `POST /schedule/events/new`,
+  `/schedule/events/<id>/edit`, `/schedule/events/<id>/delete`
+  (validated: person exists, title present, known type,
+  end after start; same-day events only; redirect back
+  to the same view and anchor). The modal and its script
+  are LIVE-ONLY, so the frozen Pages copy shows no
+  editor at all — and the freeze strips the clickable
+  `event-open` class and its `data-event-*` attributes
+  too, so no frozen event looks clickable and does
+  nothing. The frozen title picker still navigates
+  (month values read as the 1st).
+
+### Fixed
+
+- The editor script built its Bootstrap Modal at parse
+  time, but the bundle loads at the end of the body —
+  the constructor threw and the modal never opened.
+  The Modal is built lazily on first open now.
+
 ## 3.6.6 — 2026-11-30
 
 ### Added

@@ -275,6 +275,9 @@ FREEZE_FILTER_SCRIPT = """<script>
       : path.indexOf('list') !== -1 ? 'list' : 'week';
     function parseDate(s) {
       var p = s.split('-');
+      // The month view's title picker is a month input, so
+      // its value is "YYYY-MM" — read it as the 1st.
+      if (p.length === 2) return new Date(+p[0], +p[1] - 1, 1);
       if (p.length !== 3) return null;
       return new Date(+p[0], +p[1] - 1, +p[2]);
     }
@@ -584,6 +587,16 @@ def rewrite_html(
     # onsubmit guard below would block its fallback submit
     # anyway). The markers live in templates/schedule.html.
     html = re.sub(r"<!-- LIVE-ONLY-START -->.*?<!-- LIVE-ONLY-END -->", "", html, flags=re.S)
+    # The editor's clickable events (event-open + the
+    # data-event-* attributes the editor script reads) are
+    # live-only too: without the script the class is a dead
+    # affordance — a pointer cursor on an event that does
+    # nothing — so strip the class, the attributes, and the
+    # button/tabindex affordances with it.
+    html = re.sub(r' class="event-open"', "", html)
+    html = html.replace(" event-open", "")
+    html = re.sub(r' data-event-(?:id|user|title|type|date|start|end)="[^"]*"', "", html)
+    html = html.replace(' tabindex="0" role="button"', "")
     # Forms cannot submit on Pages: disable them, banner explains why.
     html = html.replace("<form", '<form onsubmit="return false;"')
     # Schedule view links (week / month / list, plus prev/next

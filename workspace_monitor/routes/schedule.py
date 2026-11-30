@@ -27,7 +27,7 @@ import calendar as calendar_module
 import urllib.parse
 from datetime import date, datetime, timedelta, timezone
 
-from flask import Blueprint, Response, render_template, request, url_for
+from flask import Blueprint, Response, abort, flash, redirect, render_template, request, url_for
 
 from workspace_monitor.auth import is_privileged
 from workspace_monitor.database import get_db_connection
@@ -59,6 +59,12 @@ def _parse_date(value: str | None, default: date) -> date:
         return default
     try:
         return date.fromisoformat(value)
+    except ValueError:
+        pass
+    # A month picker's "YYYY-MM" value means the 1st of
+    # that month; the month view's title input submits it.
+    try:
+        return date.fromisoformat(value + "-01")
     except ValueError:
         return default
 
@@ -256,7 +262,142 @@ def schedule():
         all_users=[dict(u) for u in all_users],
         selected_users=selected_users,
         user_colors=user_colors,
+        # The editor (add/edit/delete) is Admin/Supervisor
+        # only; Standard users get the read-only page.
+        can_edit=is_privileged(user["role"]),
     )
+
+
+def _redirect_back():
+    """Back to the schedule page at the view/anchor the
+    editor form carried, so a save lands where you were."""
+    view = request.form.get("view") or "week"
+    if view not in VIEWS:
+        view = "week"
+    today = date.today()
+    anchor = _parse_date(request.form.get("week_start"), today - timedelta(days=today.weekday()))
+    return redirect(url_for("schedule.schedule", view=view, week_start=anchor.isoformat()))
+
+
+def _validate_event_form(form, conn):
+    """The editor's fields, cleaned — or (None, an error
+    message). Events are same-day: one date plus start/end
+    times, like the seed's shifts."""
+    user_email = (form.get("user_email") or "").strip()
+    title = (form.get("event_title") or "").strip()
+    event_type = (form.get("event_type") or "").strip()
+    day = (form.get("date") or "").strip()
+    start = (form.get("start_time") or "").strip()
+    end = (form.get("end_time") or "").strip()
+    if (
+        not user_email
+        or not conn.execute("SELECT 1 FROM users WHERE email = ?", (user_email,)).fetchone()
+    ):
+        return None, "Choose a person for the event."
+    if not title:
+        return None, "The event needs a title."
+    if event_type not in EVENT_TYPE_BADGES:
+        return None, "Choose a valid event type."
+    try:
+        day_parsed = date.fromisoformat(day)
+        start_time = datetime.strptime(start, "%H:%M").time()
+        end_time = datetime.strptime(end, "%H:%M").time()
+    except ValueError:
+        return None, "Check the date and times."
+    start_dt = datetime.combine(day_parsed, start_time)
+    end_dt = datetime.combine(day_parsed, end_time)
+    if end_dt <= start_dt:
+        return None, "The end time must be after the start time."
+    return (
+        {
+            "user_email": user_email,
+            "event_title": title,
+            "event_type": event_type,
+            "start_time": start_dt.strftime("%Y-%m-%d %H:%M:%S"),
+            "end_time": end_dt.strftime("%Y-%m-%d %H:%M:%S"),
+        },
+        None,
+    )
+
+
+def _require_can_edit():
+    if not is_privileged(get_current_user()["role"]):
+        abort(403, "Admin or Supervisor only")
+
+
+@bp.route("/schedule/events/new", methods=["POST"])
+@login_required
+def new_event():
+    _require_can_edit()
+    conn = get_db_connection()
+    try:
+        clean, error = _validate_event_form(request.form, conn)
+        if error:
+            flash(error, "error")
+            return _redirect_back()
+        conn.execute(
+            "INSERT INTO schedule (user_email, event_title, start_time, end_time, event_type)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (
+                clean["user_email"],
+                clean["event_title"],
+                clean["start_time"],
+                clean["end_time"],
+                clean["event_type"],
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    flash("Event added.", "success")
+    return _redirect_back()
+
+
+@bp.route("/schedule/events/<int:event_id>/edit", methods=["POST"])
+@login_required
+def edit_event(event_id: int):
+    _require_can_edit()
+    conn = get_db_connection()
+    try:
+        if not conn.execute("SELECT 1 FROM schedule WHERE id = ?", (event_id,)).fetchone():
+            abort(404)
+        clean, error = _validate_event_form(request.form, conn)
+        if error:
+            flash(error, "error")
+            return _redirect_back()
+        conn.execute(
+            "UPDATE schedule SET user_email = ?, event_title = ?, start_time = ?,"
+            " end_time = ?, event_type = ? WHERE id = ?",
+            (
+                clean["user_email"],
+                clean["event_title"],
+                clean["start_time"],
+                clean["end_time"],
+                clean["event_type"],
+                event_id,
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    flash("Event updated.", "success")
+    return _redirect_back()
+
+
+@bp.route("/schedule/events/<int:event_id>/delete", methods=["POST"])
+@login_required
+def delete_event(event_id: int):
+    _require_can_edit()
+    conn = get_db_connection()
+    try:
+        if not conn.execute("SELECT 1 FROM schedule WHERE id = ?", (event_id,)).fetchone():
+            abort(404)
+        conn.execute("DELETE FROM schedule WHERE id = ?", (event_id,))
+        conn.commit()
+    finally:
+        conn.close()
+    flash("Event deleted.", "success")
+    return _redirect_back()
 
 
 def _ics_time(value: str) -> str:

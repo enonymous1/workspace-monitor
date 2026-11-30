@@ -137,6 +137,18 @@ main h1 {
 .card-header-schedule-nav a.schedule-nav:last-child {
   justify-self: end;
 }
+/* The content card's title IS the date picker (a date input
+   in week/list views, a month input in month view). The
+   centre column is auto-sized, so cap the picker or a wide
+   date field stretches the header. */
+.card-header-schedule-nav input[name="week_start"] {
+  max-width: 170px;
+}
+/* Clickable schedule events (live editor): the pill, badge,
+   or table row that opens the editor for that event. */
+.event-open {
+  cursor: pointer;
+}
 
 /* The schedule content region while a filter refresh is in
    flight: dimmed briefly so a slow fetch reads as working,

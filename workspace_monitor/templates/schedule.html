@@ -5,7 +5,11 @@
 <h1>Workspace Schedule &amp; Calendar</h1>
 <div class="no-print">
     {% call card("Filters") %}
-<p>Read-only calendar. Events come from the seed data (or direct database edits); there is currently no create, edit, or delete.</p>
+{% if can_edit %}
+<p>Click a day to add an event, or an event to edit or delete it.</p>
+{% else %}
+<p>Read-only calendar for your role. Events come from the seed data or the schedule editor (Admin/Supervisor only).</p>
+{% endif %}
 
 <ul class="nav nav-pills mb-3">
   {% for name in views %}
@@ -17,13 +21,15 @@
    refreshes just the content card (the script below fetches
    the filtered page and swaps #schedule-content), with no
    full-page reload. There is no Show button anymore. The
-   visually-hidden submit keeps Enter working in the date
-   field (tabindex -1, so it is never a tab stop); with
-   JavaScript off, the noscript button submits the form the
-   old way. #}
+   date picker lives in the content card's header now (the
+   title is the picker) — it is still part of this form via
+   form="schedule-filters", so its change reaches the same
+   refresh. The visually-hidden submit keeps Enter working
+   in the date field (tabindex -1, so it is never a tab
+   stop); with JavaScript off, the noscript button submits
+   the form the old way. #}
 <form method="get" action="{{ url_for('schedule.schedule') }}" id="schedule-filters">
   <input type="hidden" name="view" value="{{ view }}">
-  <label>{% if view == 'month' %}Month of{% else %}Week starting{% endif %} <input type="date" name="week_start" value="{{ anchor.isoformat() }}" class="form-control"></label>
   {% if all_users %}
   {# Toggle chips, not a multi-select: click each person to add
      or remove them and the schedule refreshes. Bootstrap's
@@ -50,8 +56,13 @@
     {% endcall %}
 </div>
 <div id="schedule-content">
+{# The title of the content card IS the date picker: a date
+   input in week/list views, a month input in month view.
+   It sits outside the filters form, so form="schedule-filters"
+   keeps it part of the filters (and the live refresh). #}
+{% set date_input = '<input type="' ~ ('month' if view == 'month' else 'date') ~ '" name="week_start" value="' ~ (anchor.strftime('%Y-%m') if view == 'month' else anchor.isoformat()) ~ '" form="schedule-filters" class="form-control" aria-label="' ~ ('Pick a month' if view == 'month' else 'Pick a date') ~ '">' %}
 {% if view == 'month' %}
-    {% call card(month_label, nav_prev_url=prev_url, nav_next_url=next_url) %}
+    {% call card(month_label, nav_prev_url=prev_url, nav_next_url=next_url, title_html=date_input) %}
 <table class="table table-bordered month-grid">
   <thead><tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr></thead>
   <tbody>
@@ -59,9 +70,9 @@
     <tr>
     {% for day in week %}
       <td class="{% if not day.in_month %}text-muted bg-light-subtle{% endif %}{% if day.date.isoformat() == today_iso %} table-primary{% endif %}">
-        <strong>{{ day.date.day }}</strong>
+        <strong>{{ day.date.day }}</strong>{% if can_edit %}<!-- LIVE-ONLY-START --> <button type="button" class="btn btn-sm btn-outline-secondary event-add py-0 px-1" data-date="{{ day.date.isoformat() }}" aria-label="Add event on {{ day.date.isoformat() }}">+</button><!-- LIVE-ONLY-END -->{% endif %}
         {% for event in day.events %}
-          <span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }} d-block text-start text-wrap mt-1" data-user-email="{{ event.user_email }}" title="{{ event.event_title }} — {{ event.display_name }} — {{ event.start_time }} to {{ event.end_time }}">{{ event.start_time[11:16] }} {{ event.event_title }}<br><span class="fw-normal">{{ event.display_name }}</span></span>
+          <span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }} d-block text-start text-wrap mt-1{% if can_edit %} event-open{% endif %}" data-user-email="{{ event.user_email }}"{% if can_edit %} tabindex="0" role="button" data-event-id="{{ event.id }}" data-event-user="{{ event.user_email }}" data-event-title="{{ event.event_title }}" data-event-type="{{ event.event_type }}" data-event-date="{{ event.start_time[:10] }}" data-event-start="{{ event.start_time[11:16] }}" data-event-end="{{ event.end_time[11:16] }}"{% endif %} title="{{ event.event_title }} — {{ event.display_name }} — {{ event.start_time }} to {{ event.end_time }}">{{ event.start_time[11:16] }} {{ event.event_title }}<br><span class="fw-normal">{{ event.display_name }}</span></span>
         {% endfor %}
       </td>
     {% endfor %}
@@ -71,13 +82,14 @@
 </table>
     {% endcall %}
 {% elif view == 'list' %}
-    {% call card("Events " ~ range_start.isoformat() ~ " to " ~ range_end.isoformat(), nav_prev_url=prev_url, nav_next_url=next_url) %}
+    {% call card("Events " ~ range_start.isoformat() ~ " to " ~ range_end.isoformat(), nav_prev_url=prev_url, nav_next_url=next_url, title_html=date_input) %}
+{% if can_edit %}<!-- LIVE-ONLY-START --><button type="button" class="btn btn-outline-secondary mb-2 event-add" data-date="{{ range_start.isoformat() }}">Add event</button><!-- LIVE-ONLY-END -->{% endif %}
 {% if events %}
 <table class="table table-striped table-hover">
   <thead><tr><th>Date</th><th>Time</th><th>Event</th><th>User</th><th>Type</th></tr></thead>
   <tbody>
   {% for event in events %}
-    <tr data-user-email="{{ event.user_email }}">
+    <tr data-user-email="{{ event.user_email }}"{% if can_edit %} class="event-open" tabindex="0" role="button" data-event-id="{{ event.id }}" data-event-user="{{ event.user_email }}" data-event-title="{{ event.event_title }}" data-event-type="{{ event.event_type }}" data-event-date="{{ event.start_time[:10] }}" data-event-start="{{ event.start_time[11:16] }}" data-event-end="{{ event.end_time[11:16] }}"{% endif %}>
       <td>{{ event.start_time[:10] }}</td>
       <td>{{ event.start_time[11:16] }}–{{ event.end_time[11:16] }}</td>
       <td>{{ event.event_title }}</td>
@@ -94,18 +106,18 @@
 {% else %}
 {# Week is a kanban board: one card per day, seven across.
    The flat chronological table is the List view, not this one. #}
-    {% call card("Week of " ~ weeks[0][0].date.isoformat(), nav_prev_url=prev_url, nav_next_url=next_url) %}
+    {% call card("Week of " ~ weeks[0][0].date.isoformat(), nav_prev_url=prev_url, nav_next_url=next_url, title_html=date_input) %}
 <div class="schedule-kanban">
   {% for day in weeks[0] %}
   <div class="card day-card h-100">
-    <div class="card-header py-2"><strong>{{ day.date.strftime('%a %Y-%m-%d') }}</strong></div>
+    <div class="card-header py-2{% if can_edit %} d-flex justify-content-between align-items-center{% endif %}"><strong>{{ day.date.strftime('%a %Y-%m-%d') }}</strong>{% if can_edit %}<!-- LIVE-ONLY-START --><button type="button" class="btn btn-sm btn-outline-secondary event-add" data-date="{{ day.date.isoformat() }}" aria-label="Add event on {{ day.date.isoformat() }}">+</button><!-- LIVE-ONLY-END -->{% endif %}</div>
     <div class="card-body p-2">
       {% for event in day.events %}
         {# The pill's colour is the type (same as the month badges)
            — the legend text (Work / Meeting / On-Call) is dropped
            and the pill text is the shift itself. The time range
            stays on the line below; the full range is the tooltip. #}
-        <p class="mb-2" data-user-email="{{ event.user_email }}"><span class="user-dot" style="background-color: {{ event.color }};"></span><strong class="event-name">{{ event.display_name }}</strong><br><span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }} d-block text-start text-wrap mt-1" title="{{ event.event_title }} — {{ event.display_name }} — {{ event.start_time }} to {{ event.end_time }}">{{ event.event_title }}</span><span class="text-muted">{{ event.start_time[11:16] }}–{{ event.end_time[11:16] }}</span></p>
+        <p class="mb-2{% if can_edit %} event-open{% endif %}" data-user-email="{{ event.user_email }}"{% if can_edit %} tabindex="0" role="button" data-event-id="{{ event.id }}" data-event-user="{{ event.user_email }}" data-event-title="{{ event.event_title }}" data-event-type="{{ event.event_type }}" data-event-date="{{ event.start_time[:10] }}" data-event-start="{{ event.start_time[11:16] }}" data-event-end="{{ event.end_time[11:16] }}"{% endif %}><span class="user-dot" style="background-color: {{ event.color }};"></span><strong class="event-name">{{ event.display_name }}</strong><br><span class="badge {{ badges.get(event.event_type, 'bg-info text-dark') }} d-block text-start text-wrap mt-1" title="{{ event.event_title }} — {{ event.display_name }} — {{ event.start_time }} to {{ event.end_time }}">{{ event.event_title }}</span><span class="text-muted">{{ event.start_time[11:16] }}–{{ event.end_time[11:16] }}</span></p>
       {% else %}
         <p class="text-muted mb-0">No events.</p>
       {% endfor %}
@@ -116,6 +128,143 @@
     {% endcall %}
 {% endif %}
 </div>
+{# The editor modal: one form for add and edit, filled by the
+   script below from the clicked day or event. Admin/Supervisor
+   only (can_edit), and LIVE-ONLY — the frozen Pages copy has
+   no server, so it shows no editor at all. #}
+<!-- LIVE-ONLY-START -->
+{% if can_edit %}
+<div class="modal fade" id="event-editor-modal" tabindex="-1" aria-labelledby="event-editor-modal-label" aria-hidden="true" data-current-user="{{ user.email }}">
+  <div class="modal-dialog">
+    <form method="post" action="{{ url_for('schedule.new_event') }}" id="event-editor-form" class="modal-content" data-new-url="{{ url_for('schedule.new_event') }}" data-view="{{ view }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="view" id="event-view" value="{{ view }}">
+      <input type="hidden" name="week_start" id="event-week-start" value="{{ anchor.isoformat() }}">
+      <div class="modal-header">
+        <h5 class="modal-title" id="event-editor-modal-label">Add event</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label" for="event-user">Person</label>
+          <select name="user_email" id="event-user" class="form-select">
+            {% for u in all_users %}
+            <option value="{{ u.email }}">{{ u.full_name }} ({{ u.email }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="event-title">Title</label>
+          <input type="text" name="event_title" id="event-title" class="form-control" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label" for="event-type">Type</label>
+          <select name="event_type" id="event-type" class="form-select">
+            {% for event_type in badges %}
+            <option value="{{ event_type }}">{{ event_type }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row">
+          <div class="col">
+            <label class="form-label" for="event-date">Date</label>
+            <input type="date" name="date" id="event-date" class="form-control" required>
+          </div>
+          <div class="col">
+            <label class="form-label" for="event-start">Start</label>
+            <input type="time" name="start_time" id="event-start" class="form-control" required>
+          </div>
+          <div class="col">
+            <label class="form-label" for="event-end">End</label>
+            <input type="time" name="end_time" id="event-end" class="form-control" required>
+          </div>
+        </div>
+        <p class="text-muted small mt-2 mb-0">Events are same-day: one date plus start and end times.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="submit" id="event-delete" class="btn btn-danger me-auto" style="display: none;" onclick="return confirm('Delete this event?');">Delete</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+<script>
+  // The schedule editor: one modal for add and edit. The "+"
+  // buttons and the events themselves open it (delegated on
+  // the document, so it survives the content-card refresh);
+  // Save posts to the new/edit endpoint, Delete to the delete
+  // endpoint. The modal and this script are LIVE-ONLY — the
+  // frozen Pages copy has no server, so it shows neither.
+  (function () {
+    var modalEl = document.getElementById("event-editor-modal");
+    if (!modalEl) return;
+    // Lazy: Bootstrap's bundle loads at the end of the body,
+    // after this script, so constructing the Modal here would
+    // throw (bootstrap is undefined at parse time). Build it
+    // on first open, by when the bundle has loaded.
+    var modal = null;
+    function getModal() {
+      if (!modal) modal = new bootstrap.Modal(modalEl);
+      return modal;
+    }
+    var form = document.getElementById("event-editor-form");
+    var titleEl = document.getElementById("event-editor-modal-label");
+    var deleteBtn = document.getElementById("event-delete");
+    var userSel = document.getElementById("event-user");
+    var titleInput = document.getElementById("event-title");
+    var typeSel = document.getElementById("event-type");
+    var dateInput = document.getElementById("event-date");
+    var startInput = document.getElementById("event-start");
+    var endInput = document.getElementById("event-end");
+    var viewInput = document.getElementById("event-view");
+    var anchorInput = document.getElementById("event-week-start");
+    var newUrl = form.getAttribute("data-new-url");
+    function openEditor(data) {
+      var isEdit = !!data.id;
+      titleEl.textContent = isEdit ? "Edit event" : "Add event";
+      form.action = isEdit ? newUrl.replace("/new", "/" + data.id + "/edit") : newUrl;
+      deleteBtn.style.display = isEdit ? "" : "none";
+      if (isEdit) deleteBtn.setAttribute("formaction", newUrl.replace("/new", "/" + data.id + "/delete"));
+      userSel.value = data.user || modalEl.getAttribute("data-current-user");
+      titleInput.value = data.title || "";
+      typeSel.value = data.type || "Work";
+      dateInput.value = data.date || "";
+      startInput.value = data.start || "09:00";
+      endInput.value = data.end || "17:00";
+      // The redirect-back anchor is the date the header
+      // picker currently shows, not the one the page loaded
+      // with — prev/next may have moved it since.
+      var headerDate = document.querySelector('input[name="week_start"]');
+      if (headerDate) anchorInput.value = headerDate.value;
+      viewInput.value = form.getAttribute("data-view");
+      getModal().show();
+    }
+    document.addEventListener("click", function (e) {
+      var add = e.target.closest(".event-add");
+      if (add) { openEditor({ date: add.getAttribute("data-date") }); return; }
+      var open = e.target.closest(".event-open");
+      if (open) {
+        openEditor({
+          id: open.getAttribute("data-event-id"),
+          user: open.getAttribute("data-event-user"),
+          title: open.getAttribute("data-event-title"),
+          type: open.getAttribute("data-event-type"),
+          date: open.getAttribute("data-event-date"),
+          start: open.getAttribute("data-event-start"),
+          end: open.getAttribute("data-event-end")
+        });
+      }
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      var open = e.target.closest && e.target.closest(".event-open");
+      if (open) { e.preventDefault(); open.click(); }
+    });
+  })();
+</script>
+{% endif %}
+<!-- LIVE-ONLY-END -->
 <!-- LIVE-ONLY-START -->
 <script>
   // Schedule filters refresh only the content card, not the
@@ -127,13 +276,26 @@
   // submits the form the old way. The frozen Pages copy strips
   // this block (see scripts/freeze.py) and filters client-side
   // instead, so it must stay between the LIVE-ONLY markers.
+  // The date picker lives in the content card's header now,
+  // not in the Filters card: it is part of the form via
+  // form="schedule-filters" (so FormData picks it up), but
+  // its change event does not bubble to the form — the change
+  // listener is delegated on the document for that reason.
+  // No date sync after a swap is needed anymore: the fresh
+  // content carries its own picker, already on the right date.
   (function () {
     var form = document.getElementById("schedule-filters");
     var content = document.getElementById("schedule-content");
     if (!form || !content) return;
     var latest = 0;
     function formUrl() {
-      return form.action + "?" + new URLSearchParams(new FormData(form)).toString();
+      var params = new URLSearchParams(new FormData(form));
+      // The month picker's value is "YYYY-MM": normalize it
+      // to the 1st so the URL (and the pushed history entry)
+      // is the canonical full date, like prev/next produce.
+      var start = params.get("week_start");
+      if (start && /^\d{4}-\d{2}$/.test(start)) params.set("week_start", start + "-01");
+      return form.action + "?" + params.toString();
     }
     function refresh(url, push) {
       var token = ++latest;
@@ -150,13 +312,10 @@
           if (!fresh) throw new Error("no schedule content in response");
           content.replaceWith(fresh);
           content = fresh;
-          // The date input lives in the Filters card, which is
-          // never swapped: sync it to the week the content now
-          // shows (it changes on prev/next). The chips already
-          // match — prev/next preserve the user filter.
-          var freshDate = doc.querySelector('input[name="week_start"]');
-          var liveDate = form.querySelector('input[name="week_start"]');
-          if (freshDate && liveDate) liveDate.value = freshDate.value;
+          // The Export link lives in the Filters card, which is
+          // never swapped: sync it to the view the content now
+          // shows. The chips already match — prev/next preserve
+          // the user filter.
           var freshExport = doc.getElementById("schedule-export");
           var liveExport = document.getElementById("schedule-export");
           if (freshExport && liveExport) liveExport.href = freshExport.href;
@@ -169,7 +328,7 @@
           if (token === latest) content.classList.remove("schedule-loading");
         });
     }
-    form.addEventListener("change", function (e) {
+    document.addEventListener("change", function (e) {
       if (e.target.matches('input[name="user_emails"], input[name="week_start"]')) {
         refresh(formUrl(), true);
       }

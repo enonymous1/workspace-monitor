@@ -9,14 +9,17 @@
    nav_prev_url / nav_next_url (the schedule's prev/next
    links, rendered as link buttons left and right of a
    centred title — the two are never combined with
-   info_modal on one card). #}
-{% macro card(title, cls="", info_modal=None, nav_prev_url=None, nav_next_url=None) %}
+   info_modal on one card), and title_html (raw HTML for
+   the centre of a nav header, e.g. the schedule's date
+   picker — the title text is the fallback when it is
+   absent, so the card still has a name without it). #}
+{% macro card(title, cls="", info_modal=None, nav_prev_url=None, nav_next_url=None, title_html=None) %}
 <div class="card {{ cls }}">
   <div class="card-header{% if info_modal %} d-flex justify-content-between align-items-center{% endif %}{% if nav_prev_url %} card-header-schedule-nav{% endif %}">
     {% if nav_prev_url %}
     <a class="btn btn-link schedule-nav" href="{{ nav_prev_url }}">‹ Previous</a>
     {% endif %}
-    <h3 class="card-title{% if info_modal %} mb-0{% endif %}">{{ title }}</h3>
+    <h3 class="card-title{% if info_modal %} mb-0{% endif %}">{% if title_html %}{{ title_html|safe }}{% else %}{{ title }}{% endif %}</h3>
     {% if nav_next_url %}
     <a class="btn btn-link schedule-nav" href="{{ nav_next_url }}">Next ›</a>
     {% endif %}

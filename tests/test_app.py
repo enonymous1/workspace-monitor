@@ -91,7 +91,8 @@ def test_privileged_user_sees_all_attendance(client):
 def test_schedule_week_view(client):
     login(client)
     html = client.get("/schedule").get_data(as_text=True)
-    assert "Week of" in html
+    # The title is the date picker now, not a "Week of …" text.
+    assert 'type="date" name="week_start"' in html
     # Standard user cannot filter to another user's events.
     login(client, "user@example.com")
     html = client.get("/schedule?user_emails=admin@example.com").get_data(as_text=True)
