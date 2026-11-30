@@ -2,14 +2,24 @@
    {% from "components/cards.html" import card, widget_card %}
    card() is a caller macro: {% call card("Title") %}...{% endcall %}
    widget_card() is an AdminLTE small-box for a single metric.
-   card() takes two optional extras: cls (extra classes on the
-   card, e.g. "h-100" for equal-height cards in a row) and
+   card() takes optional extras: cls (extra classes on the
+   card, e.g. "h-100" for equal-height cards in a row),
    info_modal (the id of a Bootstrap modal opened by an "i"
-   button at the right of the header, e.g. a map key). #}
-{% macro card(title, cls="", info_modal=None) %}
+   button at the right of the header, e.g. a map key), and
+   nav_prev_url / nav_next_url (the schedule's prev/next
+   links, rendered as link buttons left and right of a
+   centred title — the two are never combined with
+   info_modal on one card). #}
+{% macro card(title, cls="", info_modal=None, nav_prev_url=None, nav_next_url=None) %}
 <div class="card {{ cls }}">
-  <div class="card-header{% if info_modal %} d-flex justify-content-between align-items-center{% endif %}">
+  <div class="card-header{% if info_modal %} d-flex justify-content-between align-items-center{% endif %}{% if nav_prev_url %} card-header-schedule-nav{% endif %}">
+    {% if nav_prev_url %}
+    <a class="btn btn-link schedule-nav" href="{{ nav_prev_url }}">‹ Previous</a>
+    {% endif %}
     <h3 class="card-title{% if info_modal %} mb-0{% endif %}">{{ title }}</h3>
+    {% if nav_next_url %}
+    <a class="btn btn-link schedule-nav" href="{{ nav_next_url }}">Next ›</a>
+    {% endif %}
     {% if info_modal %}
     {# ms-auto, not justify-content-between alone: AdminLTE's
        .card-header::after clearfix is a zero-width flex item,

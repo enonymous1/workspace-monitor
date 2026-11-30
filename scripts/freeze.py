@@ -58,16 +58,15 @@ from pathlib import Path
 # (route, output file) for the Admin render. Other roles get
 # the same name with -supervisor / -standard before the
 # extension (attendance-standard.html). Schedule is frozen
-# once per view: the view switcher is a set of real links, so
-# each view needs its own file — a single schedule.html with
-# the query string stripped made every pill point at the same
-# page and clicking did nothing.
+# once per view (week / month / list): the view switcher is
+# a set of real links, so each view needs its own file — a
+# single schedule.html with the query string stripped made
+# every pill point at the same page and clicking did nothing.
 PAGES = [
     ("/login", "login.html"),
     ("/", "index.html"),
     ("/attendance", "attendance.html"),
     ("/schedule", "schedule.html"),
-    ("/schedule?view=fortnight", "schedule-fortnight.html"),
     ("/schedule?view=month", "schedule-month.html"),
     ("/schedule?view=list", "schedule-list.html"),
     ("/mileage", "mileage.html"),
@@ -222,18 +221,25 @@ def rewrite_html(
     # bypasses the onsubmit guard below), so strip it — the
     # banner's View-as select is the frozen equivalent.
     html = re.sub(r'<form id="view-as-form".*?</form>', "", html, flags=re.S)
+    # The live schedule script fetches filtered pages from the
+    # server to refresh just the content card; Pages has no
+    # server, so strip it — the frozen pages filter in the
+    # browser via FREEZE_FILTER_SCRIPT instead (and the
+    # onsubmit guard below would block its fallback submit
+    # anyway). The markers live in templates/schedule.html.
+    html = re.sub(r"<!-- LIVE-ONLY-START -->.*?<!-- LIVE-ONLY-END -->", "", html, flags=re.S)
     # Forms cannot submit on Pages: disable them, banner explains why.
     html = html.replace("<form", '<form onsubmit="return false;"')
-    # Schedule view links (week / fortnight / month / list, plus
-    # prev/next in the same view) point at their frozen file for
-    # this role. Jinja escapes the & in the query string to
-    # &amp;, so both forms must be matched. This runs before the
+    # Schedule view links (week / month / list, plus prev/next
+    # in the same view) point at their frozen file for this
+    # role. Jinja escapes the & in the query string to &amp;,
+    # so both forms must be matched. This runs before the
     # generic query-string strip below, which used to collapse
     # every schedule link to schedule.html and made the pills do
     # nothing.
     suffix = "" if role in (None, "admin") else f"-{role}"
     html = re.sub(
-        r'href="/schedule\?view=(fortnight|month|list)(?:&amp;|&)[^"]*"',
+        r'href="/schedule\?view=(month|list)(?:&amp;|&)[^"]*"',
         f'href="schedule-\\1{suffix}.html"',
         html,
     )

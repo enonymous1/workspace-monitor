@@ -180,13 +180,13 @@ def test_freeze_schedule_views_are_separate_pages(tmp_path, monkeypatch):
     monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
     freeze.main()
     week = (out_dir / "schedule.html").read_text(encoding="utf-8")
-    assert 'href="schedule-fortnight.html"' in week
+    # Three views now (the 2-weeks view is gone): no fortnight
+    # file, link, or text anywhere in the frozen site.
+    assert "fortnight" not in week
+    assert not (out_dir / "schedule-fortnight.html").exists()
     assert 'href="schedule-month.html"' in week
     assert 'href="schedule-list.html"' in week
     assert "schedule-kanban" in week
-    fortnight = (out_dir / "schedule-fortnight.html").read_text(encoding="utf-8")
-    assert fortnight.count('class="card day-card h-100"') == 14
-    assert 'href="schedule.html"' in fortnight
     month = (out_dir / "schedule-month.html").read_text(encoding="utf-8")
     assert "month-grid" in month
     assert "Jane Doe" in month
@@ -203,7 +203,16 @@ def test_freeze_schedule_views_are_separate_pages(tmp_path, monkeypatch):
     # carry Bootstrap's .d-block, which beats a plain inline
     # display: none.
     assert "setProperty('display', 'none', 'important')" in week
-    assert "applyFilter" in fortnight and "applyFilter" in month and "applyFilter" in lst
+    assert "applyFilter" in month and "applyFilter" in lst
+    # The live fetch-swap script is stripped from frozen pages
+    # (Pages has no server to fetch from): no LIVE-ONLY markers,
+    # no fetch, no pushState — but the #schedule-content wrapper
+    # itself survives, and the frozen filter script is there.
+    for page in (week, month, lst):
+        assert "LIVE-ONLY-START" not in page
+        assert "history.pushState" not in page
+        assert 'id="schedule-content"' in page
+        assert "applyFilter" in page
     # Pages without the user select get no script.
     index = (out_dir / "index.html").read_text(encoding="utf-8")
     assert "applyFilter" not in index

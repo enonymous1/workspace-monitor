@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.6.3 — 2026-11-30
+
+### Changed
+
+- **Schedule: 2-weeks view dropped, prev/next moved, filters
+  auto-apply with a content-only refresh.** The view switcher
+  is Week / Month / List now — the fortnight view, its route
+  branch, its freeze files, and its tests are gone (an old
+  `?view=fortnight` URL falls back to week). Previous/next
+  moved out of the Filters card into the content card's
+  header as link buttons — ‹ Previous on the left, the title
+  ("Week of …" / month / date range) truly centred, Next ›
+  on the right, via a three-column grid — and the labels
+  lost the view word ("Previous week" / "Previous month" /
+  "Previous 30 days"), so the buttons stay one fixed width
+  in every view. The Show button is gone: a chip toggle or
+  a date change refreshes just the content card — the page
+  is fetched in the background, the `#schedule-content`
+  region is swapped, and the URL is pushed — with no
+  full-page reload, no scroll reset, and no reload of the
+  filters or sidebar. The date input and the Export (.ics)
+  link are synced from the fetched page, Back/forward works
+  through popstate, and a failed fetch falls back to a plain
+  form submit; with JavaScript off, a noscript Apply button
+  submits the form the old way (Enter in the date field
+  still works via a visually-hidden submit). The frozen Pages
+  copy strips the live fetch script and keeps its
+  client-side chip filter; the freeze is 44 files now
+  (was 47).
+
 ## 3.6.2 — 2026-11-30
 
 ### Added

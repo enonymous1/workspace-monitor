@@ -9,12 +9,16 @@ Standard users always see only their own events, even if they
 pass another user's email in the filter.
 
 Views (``?view=``): ``week`` (default, one row per day),
-``fortnight`` (two week tables), ``month`` (a real calendar
-grid for the anchor's month), ``list`` (a flat chronological
-table for 30 days from the anchor). The anchor is the
-``week_start`` date (Monday of the current week by default);
-prev/next step by the view's span, and the view switcher and
-prev/next links preserve the user filter.
+``month`` (a real calendar grid for the anchor's month),
+``list`` (a flat chronological table for 30 days from the
+anchor). The anchor is the ``week_start`` date (Monday of
+the current week by default); prev/next step by the view's
+span, and the view switcher and prev/next links preserve
+the user filter. The filters auto-apply: a chip toggle or
+a date change refreshes just the content card in the
+browser (a fetch of the same page, swapping the content
+region), with no full-page reload; with JavaScript off,
+the noscript Apply button submits the form the old way.
 """
 
 from __future__ import annotations
@@ -32,11 +36,10 @@ from workspace_monitor.user_colors import build_user_colors
 
 bp = Blueprint("schedule", __name__)
 
-VIEWS = ("week", "fortnight", "month", "list")
+VIEWS = ("week", "month", "list")
 
 VIEW_LABELS = {
     "week": "Week",
-    "fortnight": "2 weeks",
     "month": "Month",
     "list": "List",
 }
@@ -72,16 +75,14 @@ def _step_month(anchor: date, months: int) -> date:
 
 
 def _view_range(view: str, anchor: date):
-    """The displayed range and the prev/next step for a view."""
-    if view == "fortnight":
-        return (
-            anchor,
-            anchor + timedelta(days=13),
-            anchor - timedelta(days=14),
-            anchor + timedelta(days=14),
-            "Previous 2 weeks",
-            "Next 2 weeks",
-        )
+    """The displayed range and the prev/next step for a view.
+
+    Returns (range_start, range_end, prev_anchor,
+    next_anchor). The prev/next buttons carry no view word
+    ("‹ Previous" / "Next ›") — the active pill already says
+    which view you are in, and a fixed label keeps the
+    buttons one width in every view.
+    """
     if view == "month":
         month_start, month_end = _month_bounds(anchor)
         # The grid runs Monday to Sunday, so it may include days
@@ -92,8 +93,6 @@ def _view_range(view: str, anchor: date):
             month_end + timedelta(days=6 - month_end.weekday()),
             _step_month(anchor, -1),
             _step_month(anchor, 1),
-            "Previous month",
-            "Next month",
         )
     if view == "list":
         return (
@@ -101,16 +100,12 @@ def _view_range(view: str, anchor: date):
             anchor + timedelta(days=29),
             anchor - timedelta(days=30),
             anchor + timedelta(days=30),
-            "Previous 30 days",
-            "Next 30 days",
         )
     return (
         anchor,
         anchor + timedelta(days=6),
         anchor - timedelta(days=7),
         anchor + timedelta(days=7),
-        "Previous week",
-        "Next week",
     )
 
 
@@ -180,9 +175,7 @@ def schedule():
     selected_users = request.args.getlist("user_emails")
     start_filter = request.args.get("start")
     end_filter = request.args.get("end")
-    range_start, range_end, prev_anchor, next_anchor, prev_label, next_label = _view_range(
-        view, anchor
-    )
+    range_start, range_end, prev_anchor, next_anchor = _view_range(view, anchor)
 
     conn = get_db_connection()
     try:
@@ -215,8 +208,8 @@ def schedule():
         day_row(range_start + timedelta(days=offset))
         for offset in range((range_end - range_start).days + 1)
     ]
-    # Fortnight renders as two week tables; the month grid as
-    # rows of seven day cells starting on a Monday.
+    # Week view is one seven-day table; the month grid is rows
+    # of seven day cells starting on a Monday.
     weeks = [days[offset : offset + 7] for offset in range(0, len(days), 7)]
     month_label = month_start.strftime("%B %Y") if month_start else None
 
@@ -249,8 +242,6 @@ def schedule():
         view_urls={name: _url(name, anchor) for name in VIEWS},
         prev_url=_url(view, prev_anchor),
         next_url=_url(view, next_anchor),
-        prev_label=prev_label,
-        next_label=next_label,
         clear_url=clear_url,
         export_url=export_url,
         anchor=anchor,
@@ -312,7 +303,7 @@ def export_ics():
     if view not in VIEWS:
         view = "week"
     anchor = _parse_date(request.args.get("week_start"), today - timedelta(days=today.weekday()))
-    range_start, range_end, _, _, _, _ = _view_range(view, anchor)
+    range_start, range_end, _, _ = _view_range(view, anchor)
     conn = get_db_connection()
     try:
         events, _user_colors = _fetch_events(

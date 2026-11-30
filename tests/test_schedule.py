@@ -1,4 +1,9 @@
-"""Schedule views: week (default), fortnight, month grid, list."""
+"""Schedule views: week (default), month grid, list. The
+2-weeks view was dropped in v3.6.3: week / month / list only.
+Filters auto-apply (a chip toggle or date change refreshes
+just the content card, no full-page reload); prev/next are
+link buttons in the content card's header, ‹ Previous on
+the left, the title centred, Next › on the right."""
 
 from __future__ import annotations
 
@@ -34,20 +39,13 @@ def test_default_view_is_week(client):
     assert len(_day_cards(html)) == 7
     assert "schedule-kanban" in html
     assert len(_week_cards(html)) == 1
-    # The switcher offers all four views, week active.
-    for label in ("Week", "2 weeks", "Month", "List"):
+    # The switcher offers three views, week active; the
+    # 2-weeks view is gone (v3.6.3).
+    for label in ("Week", "Month", "List"):
         assert f">{label}<" in html
+    assert "2 weeks" not in html
+    assert "fortnight" not in html
     assert 'nav-link active" href="/schedule?view=week' in html
-
-
-def test_fortnight_is_two_rows_of_seven_day_cards(client):
-    login(client)
-    html = _html(client, "/schedule?view=fortnight")
-    assert len(_day_cards(html)) == 14
-    cards = _week_cards(html)
-    assert len(cards) == 2
-    assert (date.fromisoformat(cards[1]) - date.fromisoformat(cards[0])).days == 7
-    assert "Previous 2 weeks" in html and "Next 2 weeks" in html
 
 
 def test_month_is_a_calendar_grid(client):
@@ -73,7 +71,10 @@ def test_month_is_a_calendar_grid(client):
     # Seeded events show as time + title badges.
     assert "09:00 Regular Shift" in html
     assert "11:00 Project Sync" in html
-    assert "Previous month" in html and "Next month" in html
+    # The nav labels carry no view word anymore: fixed
+    # "‹ Previous" / "Next ›" in every view.
+    assert "‹ Previous</a>" in html and "Next ›</a>" in html
+    assert "Previous month" not in html and "Next month" not in html
 
 
 def test_list_is_flat_and_chronological(client):
@@ -84,7 +85,8 @@ def test_list_is_flat_and_chronological(client):
     assert times, "no list rows"
     assert times == sorted(times)
     assert len(times) > 7, "list should cover more than one week"
-    assert "Previous 30 days" in html and "Next 30 days" in html
+    assert "‹ Previous</a>" in html and "Next ›</a>" in html
+    assert "Previous 30 days" not in html and "Next 30 days" not in html
 
 
 def test_events_show_person_name_not_bare_email(client):
@@ -97,7 +99,7 @@ def test_events_show_person_name_not_bare_email(client):
 
     login(client)
     expected = build_user_colors([email for email, *_ in DEMO_USERS])
-    for view in ("week", "fortnight", "month", "list"):
+    for view in ("week", "month", "list"):
         html = _html(client, f"/schedule?view={view}")
         assert "Jane Doe" in html
         assert "John Smith" in html
@@ -105,7 +107,7 @@ def test_events_show_person_name_not_bare_email(client):
     # the kanban and list views. Month badges show the name as
     # plain text inside the badge — no dot there, the name
     # already identifies the person.
-    for view in ("week", "fortnight", "list"):
+    for view in ("week", "list"):
         html = _html(client, f"/schedule?view={view}")
         assert ">Jane Doe</strong>" in html
         assert expected["jane.doe@example.com"] in html
@@ -205,23 +207,39 @@ def test_schedule_events_carry_user_email_for_freeze_filter(client):
     site's in-browser filter matches on (the live app filters
     server-side and ignores the attribute)."""
     login(client)
-    for view in ("week", "fortnight", "month", "list"):
+    for view in ("week", "month", "list"):
         html = _html(client, f"/schedule?view={view}")
         assert html.count('data-user-email="jane.doe@example.com"') > 0, view
 
 
-def test_prev_next_are_buttons(client):
+def test_prev_next_are_link_buttons_in_the_content_card(client):
+    """Prev/next live in the content card's header, not the
+    Filters card: ‹ Previous as a left link button, the
+    "Week of …" title centred, Next › as a right link button.
+    The labels carry no view word, so the buttons stay one
+    width in every view; Clear is the only outline-secondary
+    button left in the Filters card."""
     login(client)
     html = _html(client, "/schedule?view=week")
-    # Previous, Next, and Clear are all outline-secondary buttons
-    # pointing at week URLs (Clear drops the user filter).
-    assert html.count('class="btn btn-outline-secondary" href="/schedule?view=week') == 3
-    assert re.search(
-        r'class="btn btn-outline-secondary" href="/schedule\?view=week[^"]*">Previous week</a>',
+    assert "Previous week" not in html and "Next week" not in html
+    prev = re.search(
+        r'class="btn btn-link schedule-nav" href="(/schedule\?view=week[^"]*)">‹ Previous</a>',
         html,
     )
+    nxt = re.search(
+        r'class="btn btn-link schedule-nav" href="(/schedule\?view=week[^"]*)">Next ›</a>',
+        html,
+    )
+    assert prev and nxt
+    # Order in the markup: Previous, then the centred title,
+    # then Next — all inside the one content card's header.
+    title = html.index("Week of ")
+    assert prev.start() < title < nxt.start()
+    assert html.count('class="btn btn-link schedule-nav"') == 2
+    assert html.count('class="card-header card-header-schedule-nav"') == 1
+    # Clear is still an outline-secondary button in the form.
     assert re.search(
-        r'class="btn btn-outline-secondary" href="/schedule\?view=week[^"]*">Next week</a>',
+        r'class="btn btn-outline-secondary" href="/schedule\?view=week[^"]*">Clear</a>',
         html,
     )
 
@@ -231,18 +249,53 @@ def test_invalid_view_falls_back_to_week(client):
     html = _html(client, "/schedule?view=banana")
     assert len(_day_cards(html)) == 7
     assert 'nav-link active" href="/schedule?view=week' in html
+    # The dropped fortnight view falls back the same way.
+    html = _html(client, "/schedule?view=fortnight")
+    assert len(_day_cards(html)) == 7
+    assert 'nav-link active" href="/schedule?view=week' in html
 
 
 def test_switcher_and_prev_next_preserve_user_filter(client):
     login(client)
     html = _html(client, "/schedule?view=week&user_emails=admin%40example.com")
     assert "user_emails=admin%40example.com" in html
-    assert "Previous week" in html
+    # The prev link itself carries the filter.
+    match = re.search(r'class="btn btn-link schedule-nav" href="([^"]*)">‹ Previous</a>', html)
+    assert match and "user_emails=admin%40example.com" in match.group(1)
+
+
+def test_filters_auto_apply_without_a_show_button(client):
+    """No Show button anymore: a chip toggle or a date change
+    refreshes just the content card (the script fetches the
+    filtered page and swaps #schedule-content, pushing the new
+    URL), with a plain form submit as the fallback and a
+    noscript Apply button when JavaScript is off."""
+    login(client)
+    html = _html(client, "/schedule?view=week")
+    assert ">Show</button>" not in html
+    assert 'id="schedule-filters"' in html
+    assert 'id="schedule-content"' in html
+    assert 'id="schedule-export"' in html
+    assert "LIVE-ONLY-START" in html and "LIVE-ONLY-END" in html
+    assert "fetch(" in html
+    assert "history.pushState" in html
+    assert "popstate" in html
+    assert "form.submit()" in html
+    assert (
+        '<noscript><button type="submit" class="btn btn-primary">Apply filters</button></noscript>'
+        in html
+    )
+    # The hidden submit keeps Enter working in the date field.
+    assert 'type="submit" class="visually-hidden" tabindex="-1"' in html
+    # The export link is updated from the fetched page, so it
+    # stays in step with the filters.
+    assert "schedule-export" in html
 
 
 def test_filter_is_toggle_chips_not_a_multiselect(client):
-    """One chip per user (dot + name); click to add or remove,
-    then Show. No Ctrl+click multi-select box anymore."""
+    """One chip per user (dot + name); click to add or remove
+    and the schedule refreshes — no Show button, no
+    Ctrl+click multi-select box anymore."""
     login(client)
     html = _html(client, "/schedule?view=week")
     assert 'name="user_emails" multiple' not in html
@@ -353,7 +406,7 @@ def test_print_stylesheet_hides_chrome_and_forces_black_on_white():
 
 def test_standard_user_sees_only_own_events_in_all_views(client):
     login(client, "user@example.com")
-    for view in ("week", "fortnight", "month", "list"):
+    for view in ("week", "month", "list"):
         html = _html(client, f"/schedule?view={view}")
         assert "admin@example.com" not in html
         assert "user@example.com" in html
