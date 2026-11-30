@@ -11,7 +11,10 @@
 {# Clock in/out and the map sit side by side on wide screens
    (col-lg-6) and stack on narrow ones; with no pins to show
    the clock card takes the full width. #}
-<div class="row">
+{# mb-3: the top cards are h-100, which swallows their
+   margin-bottom into the row, so without this the records
+   card below touches the row. #}
+<div class="row mb-3">
   <div class="{% if markers %}col-lg-6{% endif %}">
     {% call card("Clock in / out", cls="h-100") %}
 {# The two forms hold only fields; the buttons live in one shared

@@ -168,7 +168,7 @@ def test_clock_card_and_map_are_side_by_side(client):
     login(client)
     html = _html(client, "/attendance?per_page=100")
     assert html.count('class="col-lg-6"') == 2
-    row = html.index('<div class="row">')
+    row = html.index('<div class="row mb-3">')
     clock = html.index("Clock in / out")
     map_card = html.index("Clock-in map")
     records = html.index("Attendance records")
@@ -186,6 +186,19 @@ def test_top_cards_are_equal_height(client):
     login(client)
     html = _html(client, "/attendance?per_page=100")
     assert html.count('class="card h-100"') == 2
+    # The h-100 cards swallow their margin-bottom into the row,
+    # so the row itself carries the gap to the records card.
+    assert '<div class="row mb-3">' in html
+
+
+def test_info_button_is_flush_right(client):
+    """The "i" button sits at the right edge of the map card
+    header. AdminLTE's .card-header::after clearfix is a
+    zero-width flex item, so justify-content-between alone
+    parks the button mid-header; ms-auto pushes it right."""
+    login(client)
+    html = _html(client, "/attendance?per_page=100")
+    assert 'class="btn btn-sm btn-outline-secondary ms-auto"' in html
 
 
 def test_map_legend_is_a_modal_not_a_card_footer(client):

@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.5.4 — 2026-11-29
+
+### Fixed
+
+- **Info button now sits at the right edge of the map card
+  header.** It was landing mid-header: AdminLTE's
+  `.card-header::after` clearfix is a zero-width flex item,
+  so `justify-content-between` treats it as a third item and
+  parks the button in the middle. The button now carries
+  `ms-auto`, which pushes it flush right (16px from the edge,
+  the header padding).
+- **Gap restored between the top cards and the records card.**
+  It was 0px, not the usual 16px: the `h-100` cards swallow
+  their `margin-bottom` into the row, so the row itself now
+  carries `mb-3`.
+
 ## 3.5.3 — 2026-11-29
 
 ### Changed
