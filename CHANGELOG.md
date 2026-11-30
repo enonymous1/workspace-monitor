@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.6.2 — 2026-11-30
+
+### Added
+
+- **Attendance records grouped by day:** when sorted newest
+  or oldest, the table now renders one shaded header row
+  per day — "Monday, November 30, 2026 — 15 records" —
+  above that day's rows, so the date change is visible
+  instead of a silent roll from one day's rows into the
+  next. The count is the day's total under the current
+  filters (one grouped query reusing the page's WHERE),
+  not just the rows on this page, so a day split across
+  pages repeats its header on the next page with the same
+  total. Sorted by user or location the same day would
+  recur under different people, so those sorts stay flat.
+  Header band uses Bootstrap's tertiary background, so it
+  follows the light/dark theme (verified in a real
+  browser, both themes, plus mobile). The frozen Pages
+  render carries the same headers.
+
 ## 3.6.1 — 2026-11-29
 
 ### Fixed

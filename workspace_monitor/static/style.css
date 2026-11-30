@@ -98,6 +98,18 @@ main h1 {
   vertical-align: top;
 }
 
+/* Day-group headers in the attendance records table: a
+   shaded band (Bootstrap's tertiary background, so it
+   follows the light/dark theme) separating one day's rows
+   from the next. The selector is specific enough to beat
+   the table-striped rule, which would otherwise paint the
+   header row — the first row of each day's tbody — with
+   the stripe colour; style.css loads after Bootstrap, so
+   the tie breaks our way. */
+.table tbody tr.day-group-header th {
+  background-color: var(--bs-tertiary-bg);
+}
+
 /* Per-user colour dot: same colour as the user's map pin
    (attendance table and map legend). */
 .user-dot {

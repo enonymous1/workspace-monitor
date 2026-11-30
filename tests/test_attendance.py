@@ -14,9 +14,11 @@ def _html(client, path="/attendance"):
 
 
 def _tbody(html):
-    match = re.search(r"<tbody>(.*?)</tbody>", html, re.S)
-    assert match, "no table body on attendance page"
-    return match.group(1)
+    # Grouped pages render one <tbody> per day, so join them
+    # all; a flat page has one tbody and behaves the same.
+    bodies = re.findall(r"<tbody>(.*?)</tbody>", html, re.S)
+    assert bodies, "no table body on attendance page"
+    return "".join(bodies)
 
 
 def _button(html, label):
@@ -67,7 +69,9 @@ def test_records_default_page_size_and_load_more(client):
     login(client)
     html = _html(client)
     assert "Showing 20 of 75 records." in html
-    assert len(re.findall(r"<tr>", _tbody(html))) == 20
+    # Data rows only: the day-group header rows are <tr> too
+    # (they carry a <th>, not <td>).
+    assert len(re.findall(r"<tr><td>", _tbody(html))) == 20
     assert "offset=20" in html and "Load more" in html
     for size in ("10", "20", "50", "100"):
         assert f'value="{size}"' in html
@@ -100,6 +104,107 @@ def test_records_search_and_filters(client):
     assert "Showing 0 of 0 records." in html or "No records." in html
     html = _html(client, "/attendance?status=closed")
     assert "Showing 20 of 75 records." in html
+
+
+def test_day_label_format():
+    """'2026-11-30' -> 'Monday, November 30, 2026' — weekday
+    and month names, day as an int (no zero-padded '05')."""
+    from workspace_monitor.routes.attendance import _day_label
+
+    assert _day_label("2026-11-30") == "Monday, November 30, 2026"
+    assert _day_label("2026-11-29") == "Sunday, November 29, 2026"
+    assert _day_label("2026-11-05") == "Thursday, November 5, 2026"
+
+
+def test_records_grouped_by_day_with_totals(client):
+    """Chronological sorts group the page's rows under one
+    header per day: weekday, date, and the day's total under
+    the current filters. The seed holds 15 rows a day, so
+    page 1 (20 rows) is 15 of today + 5 of yesterday, and
+    both headers still say 15 records — the day's total,
+    not the rows on this page."""
+    from datetime import date, timedelta
+
+    from workspace_monitor.routes.attendance import _day_label
+
+    today = date.today()
+    yesterday = today - timedelta(days=1)
+    login(client)
+    html = _html(client)
+    today_hdr = f"{_day_label(today.isoformat())} — 15 records"
+    yday_hdr = f"{_day_label(yesterday.isoformat())} — 15 records"
+    assert today_hdr in html
+    assert yday_hdr in html
+    assert html.index(today_hdr) < html.index(yday_hdr)
+    parts = re.split(r'class="day-group-header"', _tbody(html))
+    assert len(parts) == 3, "page 1 should carry two day headers"
+    assert parts[1].count("<tr><td>") == 15
+    # Clock-in is 09:00; the clock-out cell carries the same
+    # date, so match the full clock-in cell, not the date.
+    assert parts[1].count(f"<td>{today.isoformat()} 09:00:00</td>") == 15
+    assert parts[2].count("<tr><td>") == 5
+    assert parts[2].count(f"<td>{yesterday.isoformat()} 09:00:00</td>") == 5
+
+
+def test_records_split_day_repeats_its_header(client):
+    """A day split across pages gets its header again on the
+    next page, with the same day total. Page 2 is the
+    remaining 10 of yesterday + 10 of the day before."""
+    from datetime import date, timedelta
+
+    from workspace_monitor.routes.attendance import _day_label
+
+    today = date.today()
+    yesterday = today - timedelta(days=1)
+    day_before = today - timedelta(days=2)
+    login(client)
+    html = _html(client, "/attendance?offset=20")
+    assert f"{_day_label(yesterday.isoformat())} — 15 records" in html
+    assert f"{_day_label(day_before.isoformat())} — 15 records" in html
+    parts = re.split(r'class="day-group-header"', _tbody(html))
+    assert len(parts) == 3
+    assert parts[1].count("<tr><td>") == 10
+    assert parts[2].count("<tr><td>") == 10
+
+
+def test_records_grouped_oldest_first(client):
+    """Oldest first groups too, days in ascending order."""
+    from datetime import date, timedelta
+
+    from workspace_monitor.routes.attendance import _day_label
+
+    today = date.today()
+    oldest = today - timedelta(days=4)
+    second = today - timedelta(days=3)
+    login(client)
+    html = _html(client, "/attendance?sort=oldest")
+    assert f"{_day_label(oldest.isoformat())} — 15 records" in html
+    # Page 1 holds the two oldest days only; today is not on it.
+    assert html.index(_day_label(oldest.isoformat())) < html.index(_day_label(second.isoformat()))
+
+
+def test_records_not_grouped_when_sorted_by_user_or_location(client):
+    """Sorted by user or location the same day recurs under
+    different people, so those sorts stay flat — no headers."""
+    login(client)
+    assert 'class="day-group-header"' not in _html(client, "/attendance?sort=user")
+    assert 'class="day-group-header"' not in _html(client, "/attendance?sort=location")
+
+
+def test_records_day_totals_respect_the_filter(client):
+    """The header count is the day's total under the current
+    filters. One user has a single row a day, so each of
+    their five day headers says '1 record' (singular)."""
+    login(client)
+    html = _html(client, "/attendance?user_email=user@example.com&per_page=100")
+    assert html.count('class="day-group-header"') == 5
+    assert html.count(" — 1 record</th>") == 5
+    assert "15 records" not in html
+    # A Standard user sees the same for their own rows.
+    login(client, "user@example.com")
+    html = _html(client)
+    assert html.count('class="day-group-header"') == 5
+    assert html.count(" — 1 record</th>") == 5
 
 
 def test_records_sort(client):

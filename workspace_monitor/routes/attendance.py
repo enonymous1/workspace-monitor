@@ -12,7 +12,10 @@ Records view: search (email / full name / location), user and
 open/closed filters (privileged only for the user filter —
 Standard users always see only their own rows), sort, and a
 page size of 10/20/50/100 with a server-side "load more"
-that grows the offset. Map pins are colour-coded per user:
+that grows the offset. When sorted by time the rows are
+grouped under one header per day (weekday, date, and the
+day's total under the current filters); user/location sorts
+stay flat. Map pins are colour-coded per user:
 each roster email gets one palette colour by roster order,
 so the same user always gets the same pin, table dot and
 legend entry.
@@ -21,7 +24,7 @@ legend entry.
 from __future__ import annotations
 
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
@@ -61,6 +64,16 @@ def _offset(value: str | None) -> int:
         return max(0, int(value or 0))
     except ValueError:
         return 0
+
+
+def _day_label(day: str) -> str:
+    """'2026-11-30' -> 'Monday, November 30, 2026'.
+
+    Built from the parsed date (day as an int, so no
+    zero-padded '05'), never from a format string the
+    seed or the clock could shift."""
+    d = date.fromisoformat(day)
+    return f"{d.strftime('%A')}, {d.strftime('%B')} {d.day}, {d.year}"
 
 
 @bp.route("/attendance")
@@ -106,6 +119,26 @@ def attendance():
         total = conn.execute(f"SELECT COUNT(*) FROM attendance a{join}{where}", params).fetchone()[
             0
         ]
+        # Day totals for the section headers, only when the
+        # sort is chronological: one grouped query with the
+        # same WHERE as the page, so a header's count is the
+        # day's total under the current filters — not just the
+        # rows on this page. A day split across pages gets
+        # its header again on the next page, with the same
+        # total. Sorted by user or location the same day
+        # recurs under different people, so those sorts stay
+        # flat (groups stays None and the template renders
+        # the plain table).
+        day_counts: dict[str, int] = {}
+        if sort in ("newest", "oldest"):
+            day_counts = {
+                row[0]: row[1]
+                for row in conn.execute(
+                    f"SELECT substr(a.clock_in_time, 1, 10), COUNT(*) FROM attendance a{join}{where}"
+                    " GROUP BY substr(a.clock_in_time, 1, 10)",
+                    params,
+                ).fetchall()
+            }
         rows = conn.execute(
             f"SELECT a.* FROM attendance a{join}{where}"
             f" ORDER BY {SORTS[sort]} LIMIT ? OFFSET ?",
@@ -177,10 +210,30 @@ def attendance():
             offset=offset + per_page,
         )
 
+    # Group this page's rows by clock-in day, in page order
+    # (newest or oldest). A day present on the page gets one
+    # header; a day with no rows on the page gets none.
+    groups = None
+    if day_counts:
+        groups = []
+        for r in rows:
+            day = r["clock_in_time"][:10]
+            if not groups or groups[-1]["day"] != day:
+                groups.append(
+                    {
+                        "day": day,
+                        "label": _day_label(day),
+                        "count": day_counts.get(day, 0),
+                        "rows": [],
+                    }
+                )
+            groups[-1]["rows"].append(dict(r))
+
     return render_template(
         "attendance.html",
         user=user,
         rows=[dict(r) for r in rows],
+        groups=groups,
         users=[dict(u) for u in users],
         markers=markers,
         legend=sorted(legend.values(), key=lambda item: item["name"].lower()),
