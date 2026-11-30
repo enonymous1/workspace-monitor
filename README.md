@@ -16,7 +16,7 @@ GitHub Pages serves static files only, so the preview is a **real-HTML freeze**,
 
 Every frozen page is rendered once per role (Admin, Supervisor, Standard), and the banner carries a **View as** select that links to the same page as each role, so you can see what a lower role sees — a Standard attendance page genuinely shows only that user's rows, pins, and events. Pages a role cannot see (Users, Classroom for Standard) show the real 403 page instead.
 
-One-time Pages setup: Settings → Pages → Build and deployment → Source: **GitHub Actions**. The freeze workflow (`pages-freeze.yml`) then publishes on every push to `main`.
+One-time Pages setup: Settings → Pages → Build and deployment → Source: **GitHub Actions**. The deploy workflow (`pages.yml`, via `enonymous1/gh-actions`) then publishes on every push to `main`, and `screenshots.yml` shoots the live site after each successful deploy.
 
 Local freeze preview:
 

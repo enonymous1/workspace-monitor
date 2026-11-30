@@ -43,7 +43,7 @@ the file, so relative links resolve the same way Pages does):
 
     python -m http.server --directory freeze-site 8000
 
-In CI, ``.github/workflows/pages-freeze.yml`` runs this
+In CI, ``.github/workflows/pages.yml`` runs this
 script and deploys ``freeze-site`` to GitHub Pages.
 """
 

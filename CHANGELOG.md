@@ -1,5 +1,31 @@
 # Changelog
 
+## 3.7.1 — 2026-11-30
+
+### Changed
+
+- **Pages deploy now uses the shared gh-actions workflows.**
+  `.github/workflows/pages-freeze.yml` is gone, replaced by
+  `pages.yml` — a ~20-line caller of
+  `enonymous1/gh-actions/.github/workflows/pages-deploy.yml@v1`
+  (runtime python, `pip install -e .`,
+  `python scripts/freeze.py --out freeze-site`,
+  artifact `freeze-site`). Same split build/deploy, same
+  action versions, same 7-day retention; the test suite
+  still runs separately in `ci.yml`. The workflow file is
+  identical between the `v1` tag (v0.2.5) and v0.3.0 on
+  gh-actions' remote, so `@v1` is the current workflow.
+- **New `screenshots.yml`: the live site is shot after
+  every successful deploy.** A `workflow_run` trigger on
+  "Deploy to GitHub Pages" (plus `workflow_dispatch`)
+  calls `enonymous1/gh-actions/.github/workflows/screenshot.yml@v1`
+  with five shots — home, attendance, schedule, schedule
+  month, users — desktop + mobile, light + dark, full
+  page. The PNGs land in a `screenshots` artifact
+  (plus `manifest.json`) for review, not in the repo.
+  The shots show the frozen Admin renders (the
+  unsuffixed files).
+
 ## 3.7.0 — 2026-11-30
 
 ### Added

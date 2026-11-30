@@ -1,0 +1,27 @@
+name: Screenshots
+
+# Shoots the live Pages site AFTER the deploy succeeds
+# (workflow_run), or on demand (workflow_dispatch). The
+# capture logic lives in enonymous1/gh-actions
+# (screenshot.yml @v1) — desktop + mobile, light + dark,
+# full page — and the PNGs land in a `screenshots` artifact
+# (plus manifest.json) for review, not in the repo.
+#
+# Five shots, the main surfaces: home, attendance, schedule
+# (week), schedule month, users. The frozen pages are the
+# Admin renders (the unsuffixed files), so the shots show
+# the privileged view.
+on:
+  workflow_run:
+    workflows: ["Deploy to GitHub Pages"]
+    types: [completed]
+  workflow_dispatch:
+
+jobs:
+  shoot:
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
+    uses: enonymous1/gh-actions/.github/workflows/screenshot.yml@v1
+    with:
+      url: https://enonymous1.github.io/workspace-monitor/
+      shots: '[{"name":"home","path":"/"},{"name":"attendance","path":"/attendance.html"},{"name":"schedule","path":"/schedule.html"},{"name":"schedule-month","path":"/schedule-month.html"},{"name":"users","path":"/users.html"}]'
+      full_page: true

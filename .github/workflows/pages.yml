@@ -1,0 +1,40 @@
+name: Deploy to GitHub Pages
+
+# Static HTML freeze for GitHub Pages. The Flask test client
+# renders each page from the demo seed and writes real HTML
+# to freeze-site/ — no browser, no running server, no
+# screenshots. Navigation and reading work on Pages; forms
+# do not submit (see scripts/freeze.py). One-time setup:
+# Settings → Pages → Build and deployment → Source: GitHub
+# Actions. The published URL is
+# https://enonymous1.github.io/workspace-monitor/
+#
+# The build + deploy live in enonymous1/gh-actions
+# (pages-deploy.yml @v1): split build/deploy jobs, the same
+# action versions this repo used to pin itself, 7-day
+# artifact retention. This file only declares WHAT to build.
+# The test suite runs separately in ci.yml.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  pages:
+    # REQUIRED: a reusable workflow's jobs can only use the
+    # permissions the CALLING job grants. The nested deploy
+    # job requests pages:write + id-token:write, so the
+    # calling job must grant them — GitHub validates that at
+    # parse time, even if deploy is false.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: enonymous1/gh-actions/.github/workflows/pages-deploy.yml@v1
+    with:
+      runtime: python
+      install_command: |
+        python -m pip install --upgrade pip
+        pip install -e .
+      build_command: python scripts/freeze.py --out freeze-site
+      artifact_path: freeze-site
