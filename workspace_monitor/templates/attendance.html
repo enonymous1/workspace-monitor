@@ -154,7 +154,9 @@
    The frozen Pages copy strips no script here — it has no
    server, so its own client-side filter (see
    scripts/freeze.py) listens to the User dropdown instead. #}
-<form method="get" action="{{ url_for('attendance.attendance') }}" class="row g-2 align-items-end mb-3">
+{# id="attendance-filters": the frozen site's in-browser
+   script hooks the form by this id (see scripts/freeze.py). #}
+<form method="get" action="{{ url_for('attendance.attendance') }}" id="attendance-filters" class="row g-2 align-items-end mb-3">
   <div class="col-md-4">
     <label class="form-label" for="q">Search</label>
     <input type="search" name="q" id="q" value="{{ q }}" placeholder="Name, email or location" class="form-control">

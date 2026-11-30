@@ -258,39 +258,146 @@ FREEZE_FILTER_SCRIPT = """<script>
   boxes.forEach(function (b) { b.addEventListener('change', applyFilter); });
   var form = boxes[0].closest('form');
   if (form) form.addEventListener('submit', function (e) { applyFilter(); });
+  // The date input: picking a date navigates to the frozen
+  // anchor file that contains it (prev / current / next),
+  // since the live fetch that re-anchors the view has no
+  // server here. A date outside the frozen ±1 span stays
+  // put, and the field is reset to the anchor so it never
+  // shows a date the page is not showing. The anchor is the
+  // input's value at load; the prev/next hrefs are the nav
+  // links already on the page.
+  var dateInput = document.querySelector('input[name="week_start"]');
+  if (dateInput) {
+    var anchorValue = dateInput.value;
+    var navs = document.querySelectorAll('a.schedule-nav');
+    var path = location.pathname.split('/').pop();
+    var view = path.indexOf('month') !== -1 ? 'month'
+      : path.indexOf('list') !== -1 ? 'list' : 'week';
+    function parseDate(s) {
+      var p = s.split('-');
+      if (p.length !== 3) return null;
+      return new Date(+p[0], +p[1] - 1, +p[2]);
+    }
+    dateInput.addEventListener('change', function () {
+      var picked = parseDate(dateInput.value);
+      var anchor = parseDate(anchorValue);
+      if (!picked || !anchor || navs.length < 2) { dateInput.value = anchorValue; return; }
+      var target = null;
+      if (view === 'month') {
+        var diff = (picked.getFullYear() - anchor.getFullYear()) * 12
+          + (picked.getMonth() - anchor.getMonth());
+        if (diff === -1) target = navs[0].getAttribute('href');
+        else if (diff === 1) target = navs[1].getAttribute('href');
+      } else {
+        var span = view === 'list' ? 30 : 7;
+        var days = Math.round((picked - anchor) / 86400000);
+        if (days >= -span && days < 0) target = navs[0].getAttribute('href');
+        else if (days >= span && days < span * 2) target = navs[1].getAttribute('href');
+      }
+      if (target) location.href = target;
+      else dateInput.value = anchorValue;
+    });
+  }
 })();
 </script>"""
 
 
 # The frozen attendance page cannot submit its filter form
-# (there is no server), so the User dropdown filters the
-# loaded rows in the browser instead: every data row carries
-# data-user-email, and this script hides the ones that do
-# not match the picked user (all shown when "All users" is
-# picked). Day headers with no visible row hide too, and
-# the "Showing X of Y" line is rewritten while a filter is
-# active, since that count is the unfiltered total. Only
-# the loaded page is filtered — Load more still reloads the
-# same frozen page, as on the schedule freeze. The map pins
-# do not follow the filter (they come from the embedded
+# (there is no server), so the whole form works in the
+# browser instead: the freeze renders EVERY row (see main(),
+# per_page=100) and this script applies the User, Search,
+# Status, Sort, and Show controls over the full set, then
+# paginates it in per_page chunks with a Load more button it
+# creates itself. Day headers with no visible row hide too,
+# and the "Showing X of Y" line is rewritten in the live
+# format ("Showing 20 of 75 records."). Sorts by user or
+# location flatten the table (headers hidden, rows re-appended
+# in order); chronological sorts restore the day grouping.
+# Limits, same as the live app's own: frozen search matches
+# the email and location cells only — the full name the live
+# search also matches is not rendered in the rows. The map
+# pins do not follow the filter (they come from the embedded
 # markers list); the table is what the filter narrows.
 FREEZE_ATTENDANCE_FILTER_SCRIPT = """<script>
 (function () {
-  var select = document.getElementById('user_email');
-  if (!select) return;
-  var rows = document.querySelectorAll('tr[data-user-email]');
-  if (!rows.length) return;
+  var form = document.getElementById('attendance-filters');
+  if (!form) return;
+  var userSelect = document.getElementById('user_email');
+  var searchInput = document.getElementById('q');
+  var statusSelect = document.getElementById('status');
+  var sortSelect = document.getElementById('sort');
+  var perPageSelect = document.getElementById('per_page');
   var showing = document.getElementById('attendance-showing');
-  var originalShowing = showing ? showing.textContent : '';
-  function applyFilter() {
-    var chosen = select.value;
-    var visible = 0;
+  var table = document.querySelector('table');
+  if (!table) return;
+  var rows = Array.prototype.slice.call(
+    document.querySelectorAll('tr[data-user-email]'));
+  if (!rows.length) return;
+  var firstTbody = table.querySelector('tbody');
+  // Each row remembers its home tbody and its place in it,
+  // so a chronological sort can put the grouping back.
+  rows.forEach(function (row, i) {
+    row._home = row.parentElement;
+    row._index = i;
+  });
+  var originalOrder = rows.slice();
+  var shown = 0;
+  var matching = [];
+  var loadMore = null;
+  function rowMatches(row) {
+    var cells = row.querySelectorAll('td');
+    var user = userSelect ? userSelect.value : '';
+    if (user && row.getAttribute('data-user-email') !== user) return false;
+    var q = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    if (q) {
+      var haystack = ((cells[0] ? cells[0].textContent : '') + ' '
+        + (cells[3] ? cells[3].textContent : '')).toLowerCase();
+      if (haystack.indexOf(q) === -1) return false;
+    }
+    var status = statusSelect ? statusSelect.value : 'all';
+    if (status !== 'all') {
+      var clockOut = cells[2] ? cells[2].textContent.trim() : '';
+      if (status === 'open' && clockOut) return false;
+      if (status === 'closed' && !clockOut) return false;
+    }
+    return true;
+  }
+  function sortRows(list) {
+    var sort = sortSelect ? sortSelect.value : 'newest';
+    if (sort === 'oldest') return list.slice().reverse();
+    if (sort === 'user' || sort === 'location') {
+      var col = sort === 'user' ? 0 : 3;
+      return list.slice().sort(function (a, b) {
+        var ta = a.querySelectorAll('td')[col].textContent.trim();
+        var tb = b.querySelectorAll('td')[col].textContent.trim();
+        return ta < tb ? -1 : ta > tb ? 1 : 0;
+      });
+    }
+    return list.slice();
+  }
+  function applyVisibility() {
+    var sort = sortSelect ? sortSelect.value : 'newest';
+    var flat = sort === 'user' || sort === 'location';
+    // Flat sorts: visible rows move into the first tbody in
+    // order; hidden rows stay where they are (invisible).
+    // Chronological sorts: every row goes home first.
+    if (flat) {
+      matching.slice(0, shown).forEach(function (row) {
+        firstTbody.appendChild(row);
+      });
+    } else {
+      originalOrder.forEach(function (row) {
+        row._home.appendChild(row);
+      });
+    }
     rows.forEach(function (row) {
-      var show = !chosen || row.getAttribute('data-user-email') === chosen;
-      row.style.display = show ? '' : 'none';
-      if (show) visible++;
+      row.style.display = 'none';
+    });
+    matching.slice(0, shown).forEach(function (row) {
+      row.style.display = '';
     });
     document.querySelectorAll('tr.day-group-header').forEach(function (header) {
+      if (flat) { header.style.display = 'none'; return; }
       var next = header.nextElementSibling;
       var anyVisible = false;
       while (next && !next.classList.contains('day-group-header')) {
@@ -300,13 +407,149 @@ FREEZE_ATTENDANCE_FILTER_SCRIPT = """<script>
       header.style.display = anyVisible ? '' : 'none';
     });
     if (showing) {
-      showing.textContent = chosen
-        ? 'Showing ' + visible + ' record(s) on this page — filtered to '
-          + select.options[select.selectedIndex].text
-        : originalShowing;
+      showing.textContent = matching.length === 0
+        ? 'No records match these filters.'
+        : 'Showing ' + Math.min(shown, matching.length)
+          + ' of ' + matching.length + ' records.';
+    }
+    if (loadMore) {
+      loadMore.style.display = matching.length > shown ? '' : 'none';
+    }
+  }
+  function applyAll(reset) {
+    var perPage = perPageSelect ? parseInt(perPageSelect.value, 10) || 20 : 20;
+    matching = sortRows(originalOrder.filter(rowMatches));
+    if (reset) shown = perPage;
+    else shown = Math.min(shown + perPage, matching.length);
+    applyVisibility();
+  }
+  function ensureLoadMore() {
+    if (loadMore || !showing) return;
+    loadMore = document.createElement('a');
+    loadMore.id = 'attendance-load-more';
+    loadMore.className = 'btn btn-outline-primary';
+    loadMore.href = '#';
+    loadMore.textContent = 'Load more';
+    loadMore.addEventListener('click', function (e) {
+      e.preventDefault();
+      applyAll(false);
+    });
+    showing.parentNode.insertBefore(loadMore, showing.nextSibling);
+  }
+  // The frozen page renders with per_page=100 (every row);
+  // start at the live default of 20.
+  if (perPageSelect) perPageSelect.value = '20';
+  ensureLoadMore();
+  applyAll(true);
+  [userSelect, statusSelect, sortSelect, perPageSelect].forEach(function (el) {
+    if (el) el.addEventListener('change', function () { applyAll(true); });
+  });
+  var filterButton = form.querySelector('button[type="submit"]');
+  if (filterButton) {
+    filterButton.addEventListener('click', function () { applyAll(true); });
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    applyAll(true);
+  });
+})();
+</script>"""
+
+
+# The frozen mileage page cannot submit its User filter
+# (there is no server), so the dropdown filters the loaded
+# rows in the browser instead: every row carries
+# data-user-email, and this script hides the ones that do
+# not match (all shown when "All" is picked). The totals
+# line is recomputed from the visible rows, since the live
+# page recomputes it per filter. The frozen page holds all
+# 4 demo rows (the route's default limit is 100), so no
+# pagination is involved. Runs only where the filter select
+# exists — the Standard render has none.
+FREEZE_MILEAGE_FILTER_SCRIPT = """<script>
+(function () {
+  var select = document.getElementById('mileage-user-filter');
+  if (!select) return;
+  var rows = document.querySelectorAll('tr[data-user-email]');
+  if (!rows.length) return;
+  var totals = document.getElementById('mileage-totals');
+  var originalTotals = totals ? totals.innerHTML : '';
+  function applyFilter() {
+    var chosen = select.value;
+    var miles = 0;
+    var entries = 0;
+    var verified = 0;
+    rows.forEach(function (row) {
+      var show = !chosen || row.getAttribute('data-user-email') === chosen;
+      row.style.display = show ? '' : 'none';
+      if (!show) return;
+      entries++;
+      var cells = row.querySelectorAll('td');
+      miles += parseFloat(cells[4].textContent) || 0;
+      if (cells[6] && cells[6].textContent.trim() === 'verified') verified++;
+    });
+    if (totals) {
+      if (!chosen) totals.innerHTML = originalTotals;
+      else totals.innerHTML = 'Total Miles: ' + miles.toFixed(1)
+        + ' &nbsp; Entries: ' + entries + ' &nbsp; Verified: ' + verified;
     }
   }
   select.addEventListener('change', applyFilter);
+  var form = select.closest('form');
+  if (form) form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    applyFilter();
+  });
+})();
+</script>"""
+
+
+# The frozen directory page cannot submit its search form
+# (there is no server), so the Search button filters the
+# loaded contacts in the browser instead: a row stays when
+# its name, title, or email contains the query
+# (case-insensitive), matching the live search. The frozen
+# page holds all 17 demo contacts (the route's default
+# limit is 100), so no pagination is involved. A "no
+# contacts match" note appears when nothing does.
+FREEZE_DIRECTORY_SEARCH_SCRIPT = """<script>
+(function () {
+  var input = document.getElementById('directory-search');
+  if (!input) return;
+  // The page has exactly one table: the contacts table (the
+  // search form sits in its own card above it).
+  var table = document.querySelector('table');
+  if (!table) return;
+  var rows = document.querySelectorAll('table tbody tr');
+  if (!rows.length) return;
+  var note = null;
+  function applySearch() {
+    var q = input.value.trim().toLowerCase();
+    var visible = 0;
+    rows.forEach(function (row) {
+      var cells = row.querySelectorAll('td');
+      var haystack = [0, 1, 2].map(function (i) {
+        return cells[i] ? cells[i].textContent : '';
+      }).join(' ').toLowerCase();
+      var show = !q || haystack.indexOf(q) !== -1;
+      row.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+    if (visible === 0 && !note) {
+      note = document.createElement('p');
+      note.className = 'text-muted';
+      note.textContent = 'No contacts match this search.';
+      table.parentNode.insertBefore(note, table.nextSibling);
+    } else if (visible > 0 && note) {
+      note.remove();
+      note = null;
+    }
+  }
+  var form = input.closest('form');
+  if (form) form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    applySearch();
+  });
 })();
 </script>"""
 
@@ -408,11 +651,19 @@ def rewrite_html(
     if 'name="user_emails"' in html:
         html = html.replace("</body>", FREEZE_FILTER_SCRIPT + "</body>", 1)
     # Frozen attendance pages filter in the browser too (see
-    # above): the User dropdown hides non-matching rows. The
-    # marker is the singular name="user_email" — the schedule
+    # above): the whole filter form + Load more work over the
+    # full row set. The marker is the form's id — the schedule
     # chips are the plural user_emails, so the two never clash.
-    if 'name="user_email"' in html:
+    if 'id="attendance-filters"' in html:
         html = html.replace("</body>", FREEZE_ATTENDANCE_FILTER_SCRIPT + "</body>", 1)
+    # Frozen mileage pages filter by user in the browser (see
+    # above); the marker is the filter select's id — the
+    # Add-mileage form's own user_email select has no id.
+    if 'id="mileage-user-filter"' in html:
+        html = html.replace("</body>", FREEZE_MILEAGE_FILTER_SCRIPT + "</body>", 1)
+    # Frozen directory pages search in the browser (see above).
+    if 'id="directory-search"' in html:
+        html = html.replace("</body>", FREEZE_DIRECTORY_SEARCH_SCRIPT + "</body>", 1)
     leftover = re.findall(r'(?:href|action|src)="/(?!static)', html)
     if leftover:
         raise RuntimeError(f"Unrewritten internal links remain: {leftover}")
@@ -492,7 +743,13 @@ def main() -> int:
             for route, _ in pages:
                 if route == "/login":
                     continue
-                response = clients[role].get(route)
+                # Attendance is frozen with every row
+                # (per_page=100): the frozen page paginates in
+                # the browser, so it needs the full set, not
+                # just page 1 — the script hides the rest and
+                # reveals it with Load more.
+                fetch_route = "/attendance?per_page=100" if route == "/attendance" else route
+                response = clients[role].get(fetch_route)
                 assert response.status_code in (
                     200,
                     403,

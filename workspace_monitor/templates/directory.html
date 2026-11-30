@@ -5,8 +5,10 @@
 <h1>Workspace Directory</h1>
     {% call card("Search") %}
 
+{# id="directory-search": the frozen site's in-browser
+   search hooks this input (see scripts/freeze.py). #}
 <form method="get" action="{{ url_for('directory.directory') }}">
-  <label>Search Name, Title or Email <input type="text" name="q" value="{{ search }}" class="form-control"></label>
+  <label>Search Name, Title or Email <input type="text" name="q" id="directory-search" value="{{ search }}" class="form-control"></label>
   <button type="submit" class="btn btn-primary">Search</button>
 </form>
 

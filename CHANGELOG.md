@@ -1,5 +1,52 @@
 # Changelog
 
+## 3.6.5 — 2026-11-30
+
+### Fixed
+
+- **Frozen Pages audit: every read-only control that looked
+  live but did nothing now works in the browser.** Audited
+  all 20 frozen pages (every form, button, select, input,
+  and link). The broken class was the read-only GET
+  controls — the data was already on the page, only the
+  server round-trip was missing.
+  - **Attendance Load more** (the report): the freeze now
+    renders every row (per_page=100) and the frozen page
+    paginates in the browser — 20 at a time, Load more
+    reveals the next chunk, the "Showing X of Y" line
+    follows in the live format, the button hides at 75.
+  - **Attendance filter form, whole:** User, Search,
+    Status, Sort, and Show all work in the browser over
+    the full row set (one unified script replaces the
+    v3.6.4 User-only filter). Sorts by user/location
+    flatten the table; chronological sorts restore the
+    day grouping. Frozen search matches email and
+    location only — the full name the live search also
+    matches is not rendered in the rows.
+  - **Mileage User filter:** rows carry `data-user-email`
+    and the dropdown filters them in the browser; the
+    totals line recomputes from the visible rows.
+  - **Directory Search:** the Search button filters the
+    contacts in the browser (name/title/email), with a
+    "No contacts match this search." note when empty.
+  - **Schedule date input:** picking a date navigates to
+    the frozen anchor file containing it (prev/current/
+    next, per view); a date outside the frozen ±1 span
+    stays put and the field resets to the anchor.
+- **Inert by design (unchanged, and the banner already
+  says so):** every POST form — login, clock in/out,
+  mileage add/upload, contact add/delete, collateral,
+  HR, users, voice, and the distance calculator, which
+  needs the live Nominatim/OSRM API (adding a network
+  call to the freeze would risk the Pages deploy). The
+  Logout button is a POST too; the banner's View-as
+  select is the frozen way to switch identity. The one
+  `href="#"` on every page is AdminLTE's sidebar toggle,
+  which works. Theme toggle, View-as, nav, home links,
+  schedule pills/prev/next/chips/Clear/Export/Print,
+  and the map + modal + locate/home all already worked
+  and were spot-checked again.
+
 ## 3.6.4 — 2026-11-30
 
 ### Changed

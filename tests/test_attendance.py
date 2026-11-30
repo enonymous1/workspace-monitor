@@ -119,6 +119,9 @@ def test_filter_dropdowns_auto_apply(client):
             ' onchange="this.form.submit()">' in html
         ), select
     assert 'name="q" id="q"' in html
+    # The filter form has an id the frozen site's in-browser
+    # script hooks (see scripts/freeze.py).
+    assert 'id="attendance-filters"' in html
     # The search input itself carries no onchange.
     search_tag = re.search(r'<input[^>]*name="q"[^>]*>', html)
     assert search_tag and "onchange" not in search_tag.group(0)

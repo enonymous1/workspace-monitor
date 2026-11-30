@@ -5,6 +5,21 @@ from __future__ import annotations
 from conftest import login
 
 
+def test_mileage_and_directory_carry_frozen_filter_hooks(client):
+    """The mileage rows carry data-user-email and the filter
+    select / totals line have ids; the directory search input
+    has an id — the frozen site's in-browser scripts hook
+    these (see scripts/freeze.py). The live app filters
+    server-side and ignores them."""
+    login(client)
+    html = client.get("/mileage").get_data(as_text=True)
+    assert 'id="mileage-user-filter"' in html
+    assert 'id="mileage-totals"' in html
+    assert html.count('data-user-email="') == 4
+    html = client.get("/directory").get_data(as_text=True)
+    assert 'id="directory-search"' in html
+
+
 def test_users_page_admin_only(client):
     login(client, "user@example.com")
     assert client.get("/users").status_code == 403

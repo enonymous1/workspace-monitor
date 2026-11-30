@@ -276,12 +276,15 @@ def test_freeze_schedule_prev_next_step_to_real_weeks(tmp_path, monkeypatch):
         assert "LIVE-ONLY-START" not in page
 
 
-def test_freeze_attendance_user_filter_works_in_browser(tmp_path, monkeypatch):
-    """The frozen attendance page filters in the browser: the
-    User dropdown hides non-matching rows (the live app's
-    inline onchange submit is stripped — a programmatic
-    submit would bypass the freeze's onsubmit guard and
-    reload the page, losing the selection)."""
+def test_freeze_attendance_works_in_browser(tmp_path, monkeypatch):
+    """The frozen attendance page runs its whole filter form
+    in the browser: the freeze renders EVERY row (75, not
+    just page 1) and the script applies the User, Search,
+    Status, Sort, and Show controls over the full set, then
+    paginates with a Load more button it creates itself. The
+    live app's inline onchange submit is stripped — a
+    programmatic submit would bypass the freeze's onsubmit
+    guard and reload the page, losing the selection."""
     repo_root = Path(__file__).resolve().parent.parent
     sys.path.insert(0, str(repo_root / "scripts"))
     import freeze
@@ -291,19 +294,68 @@ def test_freeze_attendance_user_filter_works_in_browser(tmp_path, monkeypatch):
     freeze.main()
     html = (out_dir / "attendance.html").read_text(encoding="utf-8")
     assert 'onchange="this.form.submit()"' not in html
+    assert 'id="attendance-filters"' in html
     assert "getElementById('user_email')" in html
     assert 'id="attendance-showing"' in html
-    # Every data row carries its user for the script to match.
-    assert html.count('data-user-email="jane.doe@example.com"') > 0
-    assert "filtered to" in html
-    # The script hides rows, headers with no visible row, and
-    # rewrites the Showing line while a user is picked.
+    # All 75 seeded rows are in the file (15 users x 5 days),
+    # each carrying its user for the script to match.
+    assert html.count('data-user-email="') == 75
+    assert "attendance-load-more" in html
+    # The script applies the controls, paginates, and rewrites
+    # the Showing line in the live format.
+    assert "No records match these filters." in html
     assert "day-group-header" in html
-    # Standard's render has no User dropdown, so it gets no
-    # script — there is nothing to filter with.
+    # Standard's render has no User dropdown, but the script
+    # still runs: search, status, sort, show, and Load more
+    # work over their own 5 rows (the user check is skipped
+    # when the select is absent).
     standard = (out_dir / "attendance-standard.html").read_text(encoding="utf-8")
-    assert 'name="user_email"' not in standard
-    assert "filtered to" not in standard
+    assert 'id="user_email"' not in standard
+    assert "attendance-load-more" in standard
+    assert standard.count('data-user-email="') == 5
+
+
+def test_freeze_mileage_filter_and_directory_search(tmp_path, monkeypatch):
+    """The frozen mileage page filters by user in the browser
+    (rows carry data-user-email, totals recompute from the
+    visible rows) and the frozen directory page searches in
+    the browser — both forms are dead on Pages otherwise."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+    mileage = (out_dir / "mileage.html").read_text(encoding="utf-8")
+    assert "getElementById('mileage-user-filter')" in mileage
+    assert 'id="mileage-totals"' in mileage
+    assert mileage.count('data-user-email="') == 4
+    # Standard has no User filter (privileged only), so no script.
+    standard = (out_dir / "mileage-standard.html").read_text(encoding="utf-8")
+    assert 'id="mileage-user-filter"' not in standard
+    assert "getElementById('mileage-user-filter')" not in standard
+    directory = (out_dir / "directory.html").read_text(encoding="utf-8")
+    assert "getElementById('directory-search')" in directory
+    assert "No contacts match this search." in directory
+
+
+def test_freeze_schedule_date_navigates(tmp_path, monkeypatch):
+    """The frozen schedule date input navigates to the anchor
+    file containing the picked date — it did nothing before
+    (the live fetch that re-anchors the view has no server
+    here). The browser check proves the navigation; here the
+    script's presence is asserted."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+    week = (out_dir / "schedule.html").read_text(encoding="utf-8")
+    assert "dateInput.addEventListener('change'" in week
+    assert "a.schedule-nav" in week
 
 
 def test_freeze_home_shows_demo_data(tmp_path, monkeypatch):

@@ -5,11 +5,16 @@
 <h1>Mileage Log &amp; tracking</h1>
 
     {% call card("Your Recorded Mileage") %}
-<p>Total Miles: {{ total_miles }} &nbsp; Entries: {{ total_entries }} &nbsp; Verified: {{ verified }}</p>
+{# id="mileage-totals": the frozen site's in-browser filter
+   recomputes these from the visible rows (see freeze.py). #}
+<p id="mileage-totals">Total Miles: {{ total_miles }} &nbsp; Entries: {{ total_entries }} &nbsp; Verified: {{ verified }}</p>
 {% if all_users %}
+{# id="mileage-user-filter": the frozen site's in-browser
+   filter hooks this select (see scripts/freeze.py); the
+   Add-mileage form below has its own user_email select. #}
 <form method="get" action="{{ url_for('mileage.mileage') }}">
   <label>View logs for
-    <select name="user_email" class="form-select">
+    <select name="user_email" id="mileage-user-filter" class="form-select">
       <option value="">All</option>
       {% for u in all_users %}
       <option value="{{ u.email }}" {% if filter_email == u.email %}selected{% endif %}>{{ u.full_name }} ({{ u.email }})</option>
@@ -23,7 +28,10 @@
   <thead><tr><th>Date</th><th>User</th><th>Start</th><th>End</th><th>Miles</th><th>Purpose</th><th>Status</th></tr></thead>
   <tbody>
   {% for row in rows %}
-    <tr><td>{{ row.date }}</td><td>{{ row.user_email }}</td><td>{{ row.start_location }}</td><td>{{ row.end_location }}</td><td>{{ row.miles }}</td><td>{{ row.purpose }}</td><td>{{ row.status }}</td></tr>
+    {# data-user-email is for the frozen site's in-browser
+       filter (see scripts/freeze.py); the live app filters
+       server-side and ignores the attribute. #}
+    <tr data-user-email="{{ row.user_email }}"><td>{{ row.date }}</td><td>{{ row.user_email }}</td><td>{{ row.start_location }}</td><td>{{ row.end_location }}</td><td>{{ row.miles }}</td><td>{{ row.purpose }}</td><td>{{ row.status }}</td></tr>
   {% endfor %}
   </tbody>
 </table>
