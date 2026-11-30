@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.6.4 — 2026-11-30
+
+### Changed
+
+- **Attendance dropdowns auto-apply live; the frozen Pages
+  demo filters and steps for real.** The User, Status,
+  Sort, and Show dropdowns submit on change (the same
+  one-line pattern as the header's View-as select), so no
+  Filter click is needed for any of them; the Filter button
+  stays for the Search box, which does not auto-apply
+  (typing would reload on every keystroke). On the frozen
+  site the User dropdown filters the loaded rows in the
+  browser instead — every data row carries `data-user-email`,
+  the script hides non-matching rows and day headers with
+  no visible row, and rewrites the "Showing X of Y" line
+  while a user is picked (that count is the unfiltered
+  total); the map pins do not follow the filter, only the
+  table does. The live inline `onchange` submit is stripped
+  from frozen pages — a programmatic submit bypasses the
+  freeze's onsubmit guard and would reload the page, losing
+  the selection. Schedule prev/next step for real on the
+  frozen site now: the freeze renders the previous and next
+  anchors for each view (week ±7 days, month ±1, list ±30),
+  27 schedule files instead of 9, and the link rewrite maps
+  each prev/next URL to its anchor file by week_start. The
+  freeze is 62 files (was 44).
+
 ## 3.6.3 — 2026-11-30
 
 ### Changed

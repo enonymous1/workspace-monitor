@@ -13,11 +13,15 @@ def _expected_files():
     """Every file the freeze writes: each page once per role
     (Admin keeps the plain name), plus the per-role exports —
     Supervisor shares the Admin csv/ics (privileged exports are
-    identical), Standard gets its own."""
+    identical), Standard gets its own. The schedule's
+    previous/next anchors are pages too, so they count here."""
+    from datetime import date
+
     import freeze
 
     files = {"login.html", "mileage.csv", "schedule.ics"}
-    for _, filename in freeze.PAGES:
+    pages = freeze.PAGES + freeze.schedule_anchor_pages(date.today())
+    for _, filename in pages:
         if filename == "login.html":
             continue
         for role, _ in freeze.ROLES:
@@ -226,6 +230,80 @@ def test_freeze_schedule_views_are_separate_pages(tmp_path, monkeypatch):
     assert ics.startswith(b"BEGIN:VCALENDAR\r\n")
     assert b"BEGIN:VEVENT" in ics
     assert b"SUMMARY:Regular Shift" in ics
+
+
+def test_freeze_schedule_prev_next_step_to_real_weeks(tmp_path, monkeypatch):
+    """Prev/next on the frozen site step to the neighbouring
+    anchor for real — they used to point at the same file and
+    do nothing. Anchors are derived from today's date, never
+    hardcoded (the seed and the freeze both anchor on today)."""
+    from datetime import date, timedelta
+
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+    monday = date.today() - timedelta(days=date.today().weekday())
+    week = (out_dir / "schedule.html").read_text(encoding="utf-8")
+    assert 'href="schedule-prev.html"' in week
+    assert 'href="schedule-next.html"' in week
+    prev = (out_dir / "schedule-prev.html").read_text(encoding="utf-8")
+    nxt = (out_dir / "schedule-next.html").read_text(encoding="utf-8")
+    assert f"Week of {(monday - timedelta(days=7)).isoformat()}" in prev
+    assert f"Week of {(monday + timedelta(days=7)).isoformat()}" in nxt
+    # The neighbouring weeks link back to this week.
+    assert 'href="schedule.html"' in prev
+    assert 'href="schedule.html"' in nxt
+    # Month and List step by their own spans, and every anchor
+    # file still filters in the browser.
+    from workspace_monitor.routes.schedule import _step_month
+
+    month_prev = (out_dir / "schedule-month-prev.html").read_text(encoding="utf-8")
+    month_next = (out_dir / "schedule-month-next.html").read_text(encoding="utf-8")
+    assert _step_month(monday, -1).strftime("%B %Y") in month_prev
+    assert _step_month(monday, 1).strftime("%B %Y") in month_next
+    assert 'href="schedule-month.html"' in month_prev
+    assert 'href="schedule-month.html"' in month_next
+    list_prev = (out_dir / "schedule-list-prev.html").read_text(encoding="utf-8")
+    list_next = (out_dir / "schedule-list-next.html").read_text(encoding="utf-8")
+    assert f"Events {(monday - timedelta(days=30)).isoformat()} to " in list_prev
+    assert f"Events {(monday + timedelta(days=30)).isoformat()} to " in list_next
+    for page in (prev, nxt, month_prev, month_next, list_prev, list_next):
+        assert "applyFilter" in page
+        assert "LIVE-ONLY-START" not in page
+
+
+def test_freeze_attendance_user_filter_works_in_browser(tmp_path, monkeypatch):
+    """The frozen attendance page filters in the browser: the
+    User dropdown hides non-matching rows (the live app's
+    inline onchange submit is stripped — a programmatic
+    submit would bypass the freeze's onsubmit guard and
+    reload the page, losing the selection)."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+    html = (out_dir / "attendance.html").read_text(encoding="utf-8")
+    assert 'onchange="this.form.submit()"' not in html
+    assert "getElementById('user_email')" in html
+    assert 'id="attendance-showing"' in html
+    # Every data row carries its user for the script to match.
+    assert html.count('data-user-email="jane.doe@example.com"') > 0
+    assert "filtered to" in html
+    # The script hides rows, headers with no visible row, and
+    # rewrites the Showing line while a user is picked.
+    assert "day-group-header" in html
+    # Standard's render has no User dropdown, so it gets no
+    # script — there is nothing to filter with.
+    standard = (out_dir / "attendance-standard.html").read_text(encoding="utf-8")
+    assert 'name="user_email"' not in standard
+    assert "filtered to" not in standard
 
 
 def test_freeze_home_shows_demo_data(tmp_path, monkeypatch):

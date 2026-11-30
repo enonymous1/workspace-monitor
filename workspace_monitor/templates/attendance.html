@@ -146,6 +146,14 @@
 </div>
 {% endif %}
     {% call card("Attendance records") %}
+{# The four dropdowns auto-apply on change (the same
+   one-line pattern as the header's View-as select) — no
+   Filter click needed for a user, status, sort, or page
+   size. The Search box does not: typing would reload on
+   every keystroke, so the Filter button stays for search.
+   The frozen Pages copy strips no script here — it has no
+   server, so its own client-side filter (see
+   scripts/freeze.py) listens to the User dropdown instead. #}
 <form method="get" action="{{ url_for('attendance.attendance') }}" class="row g-2 align-items-end mb-3">
   <div class="col-md-4">
     <label class="form-label" for="q">Search</label>
@@ -154,7 +162,7 @@
   {% if users %}
   <div class="col-md-3">
     <label class="form-label" for="user_email">User</label>
-    <select name="user_email" id="user_email" class="form-select">
+    <select name="user_email" id="user_email" class="form-select" onchange="this.form.submit()">
       <option value="">All users</option>
       {% for u in users %}
       <option value="{{ u.email }}" {% if user_filter == u.email %}selected{% endif %}>{{ u.full_name }} ({{ u.email }})</option>
@@ -164,7 +172,7 @@
   {% endif %}
   <div class="col-md-2">
     <label class="form-label" for="status">Status</label>
-    <select name="status" id="status" class="form-select">
+    <select name="status" id="status" class="form-select" onchange="this.form.submit()">
       <option value="all" {% if status == 'all' %}selected{% endif %}>All</option>
       <option value="open" {% if status == 'open' %}selected{% endif %}>Clocked in</option>
       <option value="closed" {% if status == 'closed' %}selected{% endif %}>Clocked out</option>
@@ -172,7 +180,7 @@
   </div>
   <div class="col-md-2">
     <label class="form-label" for="sort">Sort</label>
-    <select name="sort" id="sort" class="form-select">
+    <select name="sort" id="sort" class="form-select" onchange="this.form.submit()">
       <option value="newest" {% if sort == 'newest' %}selected{% endif %}>Newest first</option>
       <option value="oldest" {% if sort == 'oldest' %}selected{% endif %}>Oldest first</option>
       <option value="user" {% if sort == 'user' %}selected{% endif %}>User A–Z</option>
@@ -181,7 +189,7 @@
   </div>
   <div class="col-md-1">
     <label class="form-label" for="per_page">Show</label>
-    <select name="per_page" id="per_page" class="form-select">
+    <select name="per_page" id="per_page" class="form-select" onchange="this.form.submit()">
       {% for size in page_sizes %}
       <option value="{{ size }}" {% if per_page == size %}selected{% endif %}>{{ size }}</option>
       {% endfor %}
@@ -206,14 +214,17 @@
   <tbody>
     <tr class="day-group-header"><th colspan="4" scope="rowgroup">{{ group.label }} — {{ group.count }} record{{ "s" if group.count != 1 else "" }}</th></tr>
     {% for row in group.rows %}
-    <tr><td><span class="user-dot" style="background-color: {{ user_colors[row.user_email] }};" title="{{ row.user_email }}"></span>{{ row.user_email }}</td><td>{{ row.clock_in_time }}</td><td>{{ row.clock_out_time or '' }}</td><td>{{ row.location_name }}</td></tr>
+    {# data-user-email is for the frozen site's in-browser
+       filter (see scripts/freeze.py); the live app filters
+       server-side and ignores the attribute. #}
+    <tr data-user-email="{{ row.user_email }}"><td><span class="user-dot" style="background-color: {{ user_colors[row.user_email] }};" title="{{ row.user_email }}"></span>{{ row.user_email }}</td><td>{{ row.clock_in_time }}</td><td>{{ row.clock_out_time or '' }}</td><td>{{ row.location_name }}</td></tr>
     {% endfor %}
   </tbody>
   {% endfor %}
   {% else %}
   <tbody>
   {% for row in rows %}
-    <tr><td><span class="user-dot" style="background-color: {{ user_colors[row.user_email] }};" title="{{ row.user_email }}"></span>{{ row.user_email }}</td><td>{{ row.clock_in_time }}</td><td>{{ row.clock_out_time or '' }}</td><td>{{ row.location_name }}</td></tr>
+    <tr data-user-email="{{ row.user_email }}"><td><span class="user-dot" style="background-color: {{ user_colors[row.user_email] }};" title="{{ row.user_email }}"></span>{{ row.user_email }}</td><td>{{ row.clock_in_time }}</td><td>{{ row.clock_out_time or '' }}</td><td>{{ row.location_name }}</td></tr>
   {% endfor %}
   </tbody>
   {% endif %}
@@ -221,7 +232,10 @@
 {% else %}
 <p class="text-muted">No attendance records match these filters.</p>
 {% endif %}
-<p class="text-muted mb-2">
+{# id="attendance-showing": the frozen site's in-browser
+   filter rewrites this line while a user is picked, since
+   the "Showing X of Y" count is the unfiltered total. #}
+<p class="text-muted mb-2" id="attendance-showing">
   {% if total == 0 %}No records.
   {% elif offset == 0 %}Showing {{ shown }} of {{ total }} records.
   {% else %}Showing {{ offset + 1 }}–{{ offset + shown }} of {{ total }} records.{% endif %}

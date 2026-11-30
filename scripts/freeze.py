@@ -53,6 +53,7 @@ import argparse
 import re
 import shutil
 import tempfile
+from datetime import date, timedelta
 from pathlib import Path
 
 # (route, output file) for the Admin render. Other roles get
@@ -62,6 +63,9 @@ from pathlib import Path
 # a set of real links, so each view needs its own file — a
 # single schedule.html with the query string stripped made
 # every pill point at the same page and clicking did nothing.
+# The previous/next anchors live in schedule_anchor_pages
+# below, so the content card's prev/next step for real
+# instead of pointing at the same file.
 PAGES = [
     ("/login", "login.html"),
     ("/", "index.html"),
@@ -93,6 +97,33 @@ DEMO_PASSWORD = "Demo1234!"
 PAGE_FILES = dict(PAGES)
 
 
+def schedule_anchor_pages(today: date) -> list[tuple[str, str]]:
+    """Previous/next schedule files, one pair per view.
+
+    The live app's prev/next step by the view's span, so the
+    frozen copy needs the neighbouring anchors rendered too —
+    otherwise prev/next point at the same file and do nothing.
+    The anchors come from the route's own _view_range, so the
+    frozen files are exactly the weeks the live buttons link
+    to; the current anchor is Monday of this week, the same
+    default the route uses.
+    """
+    from workspace_monitor.routes.schedule import _view_range
+
+    anchor = today - timedelta(days=today.weekday())
+    pages: list[tuple[str, str]] = []
+    for view in ("week", "month", "list"):
+        _, _, prev_anchor, next_anchor = _view_range(view, anchor)
+        stem = "schedule" if view == "week" else f"schedule-{view}"
+        pages.append(
+            (f"/schedule?view={view}&week_start={prev_anchor.isoformat()}", f"{stem}-prev.html")
+        )
+        pages.append(
+            (f"/schedule?view={view}&week_start={next_anchor.isoformat()}", f"{stem}-next.html")
+        )
+    return pages
+
+
 def role_filename(filename: str, role: str) -> str:
     """Per-role file: Admin keeps the plain name, other roles
     get -supervisor / -standard before the extension."""
@@ -102,7 +133,7 @@ def role_filename(filename: str, role: str) -> str:
     return f"{stem}-{role}.{ext}"
 
 
-def role_href_map(role: str) -> dict[str, str]:
+def role_href_map(role: str, pages: list[tuple[str, str]] | None = None) -> dict[str, str]:
     """Route -> frozen file for one role, so navigating a
     frozen page stays in the same role view. /login and
     /logout always point at the single frozen login page."""
@@ -111,10 +142,35 @@ def role_href_map(role: str) -> dict[str, str]:
         "/login": "login.html",
         "/logout": "login.html",
     }
-    for route, filename in PAGES:
+    for route, filename in pages if pages is not None else PAGES:
         if route == "/login":
             continue
         mapping[route] = role_filename(filename, role)
+    return mapping
+
+
+def schedule_files_for_role(
+    role: str, pages: list[tuple[str, str]], today: date
+) -> dict[tuple[str, str], str]:
+    """(view, week_start) -> frozen file for one role.
+
+    The schedule's prev/next and pill links carry a
+    week_start; this maps each one to its frozen file, so
+    the link rewrite can send a prev/next click to the
+    neighbouring anchor instead of the current file. The
+    bare /schedule route is the current week.
+    """
+    import urllib.parse
+
+    anchor = today - timedelta(days=today.weekday())
+    mapping: dict[tuple[str, str], str] = {}
+    for route, filename in pages:
+        if not route.startswith("/schedule"):
+            continue
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(route).query)
+        view = query.get("view", ["week"])[0]
+        week_start = query.get("week_start", [anchor.isoformat()])[0]
+        mapping[(view, week_start)] = role_filename(filename, role)
     return mapping
 
 
@@ -206,6 +262,55 @@ FREEZE_FILTER_SCRIPT = """<script>
 </script>"""
 
 
+# The frozen attendance page cannot submit its filter form
+# (there is no server), so the User dropdown filters the
+# loaded rows in the browser instead: every data row carries
+# data-user-email, and this script hides the ones that do
+# not match the picked user (all shown when "All users" is
+# picked). Day headers with no visible row hide too, and
+# the "Showing X of Y" line is rewritten while a filter is
+# active, since that count is the unfiltered total. Only
+# the loaded page is filtered — Load more still reloads the
+# same frozen page, as on the schedule freeze. The map pins
+# do not follow the filter (they come from the embedded
+# markers list); the table is what the filter narrows.
+FREEZE_ATTENDANCE_FILTER_SCRIPT = """<script>
+(function () {
+  var select = document.getElementById('user_email');
+  if (!select) return;
+  var rows = document.querySelectorAll('tr[data-user-email]');
+  if (!rows.length) return;
+  var showing = document.getElementById('attendance-showing');
+  var originalShowing = showing ? showing.textContent : '';
+  function applyFilter() {
+    var chosen = select.value;
+    var visible = 0;
+    rows.forEach(function (row) {
+      var show = !chosen || row.getAttribute('data-user-email') === chosen;
+      row.style.display = show ? '' : 'none';
+      if (show) visible++;
+    });
+    document.querySelectorAll('tr.day-group-header').forEach(function (header) {
+      var next = header.nextElementSibling;
+      var anyVisible = false;
+      while (next && !next.classList.contains('day-group-header')) {
+        if (next.style.display !== 'none') { anyVisible = true; break; }
+        next = next.nextElementSibling;
+      }
+      header.style.display = anyVisible ? '' : 'none';
+    });
+    if (showing) {
+      showing.textContent = chosen
+        ? 'Showing ' + visible + ' record(s) on this page — filtered to '
+          + select.options[select.selectedIndex].text
+        : originalShowing;
+    }
+  }
+  select.addEventListener('change', applyFilter);
+})();
+</script>"""
+
+
 def rewrite_html(
     html: str,
     role: str | None = None,
@@ -213,6 +318,7 @@ def rewrite_html(
     href_map: dict[str, str] | None = None,
     mileage_export: str = "mileage.csv",
     schedule_export: str = "schedule.ics",
+    schedule_files: dict[tuple[str, str], str] | None = None,
 ) -> str:
     """Rewrite absolute Flask URLs to flat relative freeze URLs,
     disable forms, and inject the static-demo banner."""
@@ -221,6 +327,13 @@ def rewrite_html(
     # bypasses the onsubmit guard below), so strip it — the
     # banner's View-as select is the frozen equivalent.
     html = re.sub(r'<form id="view-as-form".*?</form>', "", html, flags=re.S)
+    # The attendance dropdowns auto-submit live via inline
+    # onchange="this.form.submit()": a programmatic submit
+    # bypasses the onsubmit guard below and would reload the
+    # frozen page (losing the selection), so strip it — the
+    # frozen attendance filter script listens to the User
+    # dropdown instead.
+    html = html.replace(' onchange="this.form.submit()"', "")
     # The live schedule script fetches filtered pages from the
     # server to refresh just the content card; Pages has no
     # server, so strip it — the frozen pages filter in the
@@ -238,16 +351,35 @@ def rewrite_html(
     # every schedule link to schedule.html and made the pills do
     # nothing.
     suffix = "" if role in (None, "admin") else f"-{role}"
-    html = re.sub(
-        r'href="/schedule\?view=(month|list)(?:&amp;|&)[^"]*"',
-        f'href="schedule-\\1{suffix}.html"',
-        html,
-    )
-    html = re.sub(
-        r'href="/schedule\?view=week(?:&amp;|&)[^"]*"',
-        f'href="schedule{suffix}.html"',
-        html,
-    )
+    if schedule_files is not None:
+        # Anchor-aware: a link's week_start picks its file, so
+        # prev/next step to the neighbouring anchor instead of
+        # the current file. A week_start outside the frozen set
+        # falls back to the current file for that view.
+        def _schedule_href(match):
+            view, week_start = match.group(1), match.group(2)
+            target = schedule_files.get((view, week_start))
+            if target is None:
+                stem = "schedule" if view == "week" else f"schedule-{view}"
+                target = f"{stem}{suffix}.html"
+            return f'href="{target}"'
+
+        html = re.sub(
+            r'href="/schedule\?view=(week|month|list)(?:&amp;|&)week_start=(\d{4}-\d{2}-\d{2})[^"]*"',
+            _schedule_href,
+            html,
+        )
+    else:
+        html = re.sub(
+            r'href="/schedule\?view=(month|list)(?:&amp;|&)[^"]*"',
+            f'href="schedule-\\1{suffix}.html"',
+            html,
+        )
+        html = re.sub(
+            r'href="/schedule\?view=week(?:&amp;|&)[^"]*"',
+            f'href="schedule{suffix}.html"',
+            html,
+        )
     # The export links point at this role's frozen files: a
     # Standard render must not offer the Admin export.
     html = re.sub(r'href="/schedule/export\.ics(\?[^"]*)?"', f'href="{schedule_export}"', html)
@@ -272,9 +404,15 @@ def rewrite_html(
     html = re.sub(r'action="/[^"]*"', 'action="#"', html)
     html = re.sub(r"<body([^>]*)>", r"<body\1>" + banner_html(role, role_links), html, count=1)
     # Frozen schedule pages filter in the browser (see above);
-    # other pages have no user select and get no script.
+    # other pages have no user chips and get no script.
     if 'name="user_emails"' in html:
         html = html.replace("</body>", FREEZE_FILTER_SCRIPT + "</body>", 1)
+    # Frozen attendance pages filter in the browser too (see
+    # above): the User dropdown hides non-matching rows. The
+    # marker is the singular name="user_email" — the schedule
+    # chips are the plural user_emails, so the two never clash.
+    if 'name="user_email"' in html:
+        html = html.replace("</body>", FREEZE_ATTENDANCE_FILTER_SCRIPT + "</body>", 1)
     leftover = re.findall(r'(?:href|action|src)="/(?!static)', html)
     if leftover:
         raise RuntimeError(f"Unrewritten internal links remain: {leftover}")
@@ -313,6 +451,12 @@ def main() -> int:
         shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True)
 
+    # The full page list: the static PAGES plus the schedule's
+    # previous/next anchors, so prev/next step for real.
+    today = date.today()
+    pages = PAGES + schedule_anchor_pages(today)
+    page_files = dict(pages)
+
     with tempfile.TemporaryDirectory(prefix="workspace-monitor-freeze-") as tmp:
         db_path = Path(tmp) / "freeze.db"
         settings = Settings(
@@ -334,7 +478,7 @@ def main() -> int:
         login_page = anon.get("/login")
         assert login_page.status_code == 200
         (out_dir / "login.html").write_text(
-            rewrite_html(login_page.get_data(as_text=True), href_map=role_href_map("admin")),
+            rewrite_html(login_page.get_data(as_text=True), href_map=role_href_map("admin", pages)),
             encoding="utf-8",
         )
         print("froze /login -> login.html (pre-login)")
@@ -345,7 +489,7 @@ def main() -> int:
         # role's file for the page. Anything else is a bug.
         renders: dict[tuple[str, str], tuple[int, str]] = {}
         for role, _ in ROLES:
-            for route, _ in PAGES:
+            for route, _ in pages:
                 if route == "/login":
                     continue
                 response = clients[role].get(route)
@@ -359,7 +503,7 @@ def main() -> int:
                 )
                 print(
                     f"froze {route} as {role} -> "
-                    f"{role_filename(PAGE_FILES[route], role)} "
+                    f"{role_filename(page_files[route], role)} "
                     f"({response.status_code})"
                 )
 
@@ -389,16 +533,17 @@ def main() -> int:
                     print(f"froze /{kind}/export as {role} -> {fname}")
 
         for (route, role), (_status, raw) in renders.items():
-            filename = role_filename(PAGE_FILES[route], role)
-            role_links = {r: role_filename(PAGE_FILES[route], r) for r, _ in ROLES}
+            filename = role_filename(page_files[route], role)
+            role_links = {r: role_filename(page_files[route], r) for r, _ in ROLES}
             (out_dir / filename).write_text(
                 rewrite_html(
                     raw,
                     role=role,
                     role_links=role_links,
-                    href_map=role_href_map(role),
+                    href_map=role_href_map(role, pages),
                     mileage_export=export_files[("mileage", role)],
                     schedule_export=export_files[("schedule", role)],
+                    schedule_files=schedule_files_for_role(role, pages, today),
                 ),
                 encoding="utf-8",
             )

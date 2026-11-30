@@ -31,7 +31,7 @@ def _clock_times(html):
     # Clock-in is the second cell of each row (the third is clock-out,
     # which shares the same timestamp format).
     return re.findall(
-        r"<tr><td>.*?</td><td>(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})</td>",
+        r"<tr data-user-email=\"[^\"]+\"><td>.*?</td><td>(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})</td>",
         _tbody(html),
         re.S,
     )
@@ -71,7 +71,7 @@ def test_records_default_page_size_and_load_more(client):
     assert "Showing 20 of 75 records." in html
     # Data rows only: the day-group header rows are <tr> too
     # (they carry a <th>, not <td>).
-    assert len(re.findall(r"<tr><td>", _tbody(html))) == 20
+    assert len(re.findall(r'<tr data-user-email="', _tbody(html))) == 20
     assert "offset=20" in html and "Load more" in html
     for size in ("10", "20", "50", "100"):
         assert f'value="{size}"' in html
@@ -106,6 +106,31 @@ def test_records_search_and_filters(client):
     assert "Showing 20 of 75 records." in html
 
 
+def test_filter_dropdowns_auto_apply(client):
+    """The four dropdowns submit on change — no Filter click
+    needed for a user, status, sort, or page size. The Search
+    box does not auto-apply (typing would reload on every
+    keystroke), so the Filter button stays for search."""
+    login(client)
+    html = _html(client, "/attendance")
+    for select in ("user_email", "status", "sort", "per_page"):
+        assert (
+            f'<select name="{select}" id="{select}" class="form-select"'
+            ' onchange="this.form.submit()">' in html
+        ), select
+    assert 'name="q" id="q"' in html
+    # The search input itself carries no onchange.
+    search_tag = re.search(r'<input[^>]*name="q"[^>]*>', html)
+    assert search_tag and "onchange" not in search_tag.group(0)
+    assert ">Filter</button>" in html
+    # Every data row carries its user for the frozen site's
+    # in-browser filter (the live app filters server-side and
+    # ignores the attribute); the Showing line has a hook so
+    # the frozen filter can rewrite it while a user is picked.
+    assert html.count('data-user-email="jane.doe@example.com"') > 0
+    assert 'id="attendance-showing"' in html
+
+
 def test_day_label_format():
     """'2026-11-30' -> 'Monday, November 30, 2026' — weekday
     and month names, day as an int (no zero-padded '05')."""
@@ -138,11 +163,11 @@ def test_records_grouped_by_day_with_totals(client):
     assert html.index(today_hdr) < html.index(yday_hdr)
     parts = re.split(r'class="day-group-header"', _tbody(html))
     assert len(parts) == 3, "page 1 should carry two day headers"
-    assert parts[1].count("<tr><td>") == 15
+    assert parts[1].count('<tr data-user-email="') == 15
     # Clock-in is 09:00; the clock-out cell carries the same
     # date, so match the full clock-in cell, not the date.
     assert parts[1].count(f"<td>{today.isoformat()} 09:00:00</td>") == 15
-    assert parts[2].count("<tr><td>") == 5
+    assert parts[2].count('<tr data-user-email="') == 5
     assert parts[2].count(f"<td>{yesterday.isoformat()} 09:00:00</td>") == 5
 
 
@@ -163,8 +188,8 @@ def test_records_split_day_repeats_its_header(client):
     assert f"{_day_label(day_before.isoformat())} — 15 records" in html
     parts = re.split(r'class="day-group-header"', _tbody(html))
     assert len(parts) == 3
-    assert parts[1].count("<tr><td>") == 10
-    assert parts[2].count("<tr><td>") == 10
+    assert parts[1].count('<tr data-user-email="') == 10
+    assert parts[2].count('<tr data-user-email="') == 10
 
 
 def test_records_grouped_oldest_first(client):
