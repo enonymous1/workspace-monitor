@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.5.3 — 2026-11-29
+
+### Changed
+
+- **Map legend moved into a modal:** the legend sat under the
+  map and made the map card twice as tall as the clock card.
+  It now lives in a "Clock-in map key" modal, opened by an
+  "i" button at the top right of the map card's header. The
+  pins themselves are clickable for name, email, and time, so
+  nothing is lost by moving it.
+- **Top cards are equal height:** both cards now stretch to
+  the row height (`h-100`), so the clock card is exactly as
+  tall as the map card (514px each in a real browser at
+  1280px). The card macro gained optional `cls` and
+  `info_modal` parameters for this; other pages are
+  unaffected.
+
 ## 3.5.2 — 2026-11-29
 
 ### Changed

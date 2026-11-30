@@ -180,6 +180,40 @@ def test_clock_card_and_map_are_side_by_side(client):
     assert 'class="col-lg-6"' not in empty
 
 
+def test_top_cards_are_equal_height(client):
+    """Both top cards stretch to the row height (h-100), so the
+    clock card is as tall as the map card."""
+    login(client)
+    html = _html(client, "/attendance?per_page=100")
+    assert html.count('class="card h-100"') == 2
+
+
+def test_map_legend_is_a_modal_not_a_card_footer(client):
+    """The legend lived under the map and made the map card
+    twice as tall as the clock card. It now opens from an "i"
+    button in the map card's header; the pins themselves are
+    clickable for name, email, and time."""
+    login(client)
+    html = _html(client, "/attendance?per_page=100")
+    # The "i" button in the map card header opens the modal.
+    assert 'data-bs-target="#map-key-modal"' in html
+    assert "bi-info-circle" in html
+    assert 'id="map-key-modal"' in html
+    assert "Clock-in map key" in html
+    assert "Tap a pin on the map for that clock-in's name, email, and time." in html
+    # The legend is inside the modal, not under the map: the
+    # modal carries it, and the stretch from the map card to
+    # the modal carries no legend entry. (The modal sits between
+    # the row and the records card, so slicing to "Attendance
+    # records" would wrongly include it.)
+    modal = html[html.index('id="map-key-modal"') :]
+    assert "Jane Doe (jane.doe@example.com)" in modal
+    assert "Each user has one pin colour." in modal
+    map_card = html[html.index("Clock-in map") : html.index('id="map-key-modal"')]
+    assert "Jane Doe (jane.doe@example.com)" not in map_card
+    assert "Each user has one pin colour." not in map_card
+
+
 def test_map_has_locate_button(client):
     """A crosshair button on the map itself, sharing the
     "Use my location" behaviour: fill the clock-in fields and
