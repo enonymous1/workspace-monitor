@@ -16,51 +16,87 @@
    card below touches the row. #}
 <div class="row mb-3">
   <div class="{% if markers %}col-lg-6{% endif %}">
-    {% call card("Clock in / out", cls="h-100") %}
-{# The two forms hold only fields; the buttons live in one shared
-   toolbar below and submit their form via the form="…" attribute,
-   so Clock In, Use my location and Clock Out sit on one row
-   instead of Clock Out landing alone on a second line. #}
+    {% call card("Clock in / out", cls="h-100 d-flex flex-column", body_cls="flex-grow-1 d-flex flex-column justify-content-between gap-3") %}
+{# Rows, top to bottom: Location name, Latitude + Longitude
+   side by side, the address search with Find address and
+   Use my location on its row, the clock-in status, then
+   Clock In / Clock Out last. The body is a flex column
+   (space between, gap floor), so the rows spread down the
+   card's full height — the card is as tall as the map
+   beside it, and the fields used to cluster at the top
+   with dead space below. The card itself is flex-column
+   so the body can grow to fill it; without that, the
+   body's height is its content and there is nothing to
+   spread. The clock-out form lives inside the buttons row
+   (it holds only a hidden input, so it takes no space):
+   as a direct child of the body it would be a zero-height
+   flex item and the gaps would land unevenly around it. #}
 <form id="clockin-form" method="post" action="{{ url_for('attendance.clock_in') }}">
   <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <label>Latitude <input type="number" step="any" name="latitude" id="latitude" required class="form-control"></label>
-  <label>Longitude <input type="number" step="any" name="longitude" id="longitude" required class="form-control"></label>
-  {# list="known-locations": an editable dropdown — pick a
-     place you have clocked in at before and its most recent
+  {# Location name first: it is the field people read, and
+     list="known-locations" makes it an editable dropdown —
+     pick a place clocked in at before and its most recent
      coordinates fill in (script below); typing a new name
      leaves the coordinates alone. #}
-  <label>Location name <input type="text" name="location_name" id="location_name" value="Mobile Capture" list="known-locations" class="form-control"></label>
-  {% if known_locations %}
-  <datalist id="known-locations">
-    {% for loc in known_locations %}
-    <option value="{{ loc.name }}" data-lat="{{ loc.latitude }}" data-lng="{{ loc.longitude }}"></option>
-    {% endfor %}
-  </datalist>
-  {% endif %}
-</form>
-<form id="clockout-form" method="post" action="{{ url_for('attendance.clock_out') }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="mb-3">
+    <label class="form-label" for="location_name">Location name</label>
+    <input type="text" name="location_name" id="location_name" value="Mobile Capture" list="known-locations" class="form-control">
+    {% if known_locations %}
+    <datalist id="known-locations">
+      {% for loc in known_locations %}
+      <option value="{{ loc.name }}" data-lat="{{ loc.latitude }}" data-lng="{{ loc.longitude }}"></option>
+      {% endfor %}
+    </datalist>
+    {% endif %}
+  </div>
+  <div class="row g-2">
+    <div class="col-6">
+      <label class="form-label" for="latitude">Latitude</label>
+      <input type="number" step="any" name="latitude" id="latitude" required class="form-control">
+    </div>
+    <div class="col-6">
+      <label class="form-label" for="longitude">Longitude</label>
+      <input type="number" step="any" name="longitude" id="longitude" required class="form-control">
+    </div>
+  </div>
 </form>
 {# Address search sits outside both forms on purpose: it
    must not submit the clock-in form, and its field is not
    posted. One lookup fills the coordinates and the location
    name (the typed address); on the frozen demo the lookup
    has no server, and the script says so instead of failing
-   silently. #}
-<div class="d-flex flex-wrap gap-2 mt-2">
-  <input type="text" id="address-search" placeholder="Search an address…" aria-label="Search an address" class="form-control" style="max-width: 320px;">
-  <button type="button" id="address-search-btn" class="btn btn-outline-secondary">Find address</button>
+   silently. Find address and Use my location share the
+   search row (small buttons, so all three fit a half-width
+   card — full-size ones wrapped); the input grows to fill
+   what is left. Its flex-basis is 0 on purpose: Bootstrap's
+   form-control is width 100%, and as a flex item that
+   claims the whole line and wraps the buttons below it.
+   On a phone the row wraps: input on top, buttons below. #}
+<div>
+  <div class="d-flex flex-wrap gap-2">
+    <input type="text" id="address-search" placeholder="Search an address…" aria-label="Search an address" class="form-control flex-grow-1" style="min-width: 140px; flex-basis: 0;">
+    <button type="button" id="address-search-btn" class="btn btn-outline-secondary btn-sm">Find address</button>
+    <button type="button" id="use-location" class="btn btn-outline-secondary btn-sm"><i class="bi bi-geo-alt"></i> Use my location</button>
+  </div>
+  <p id="address-search-status" class="text-muted small mt-1 mb-0" aria-live="polite"></p>
 </div>
-<p id="address-search-status" class="text-muted small mt-1 mb-0" aria-live="polite"></p>
+{# The status is a heading now, not small grey text: it is
+   the one thing on this card the eye should land on after
+   the fields — green while clocked in, muted while out. #}
+{% if open_shift %}<h3 class="h5 mb-0 text-success">You are currently clocked in.</h3>
+{% else %}<h3 class="h5 mb-0 text-muted">You are not currently clocked in.</h3>{% endif %}
 <div class="d-flex flex-wrap gap-2">
   <button type="submit" form="clockin-form" class="btn btn-success" {% if open_shift %}disabled{% endif %}><i class="bi bi-box-arrow-in-right"></i> Clock In</button>
-  <button type="button" id="use-location" class="btn btn-outline-secondary"><i class="bi bi-geo-alt"></i> Use my location</button>
   <button type="submit" form="clockout-form" class="btn btn-danger" {% if not open_shift %}disabled{% endif %}><i class="bi bi-box-arrow-right"></i> Clock Out</button>
-</div>
-{% if open_shift %}<div class="alert alert-success mt-3 mb-0">You are currently clocked in.</div>
-{% else %}<p class="text-muted mt-3 mb-0">You are not currently clocked in.</p>{% endif %}
-
-    {% endcall %}
+  <form id="clockout-form" method="post" action="{{ url_for('attendance.clock_out') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  </form>
+{# No whitespace between this </div> and {% endcall %}: the
+   body is a space-between flex column, and a trailing
+   whitespace text node becomes a zero-height anonymous
+   flex item that eats one gap's share at the bottom
+   (measured 41px of dead space below the buttons). #}
+</div>{% endcall %}
   </div>
   {% if markers %}
   <div class="col-lg-6">

@@ -118,8 +118,9 @@ def _clock_times(html):
 def test_clock_buttons_grouped_and_state_aware(client):
     login(client, "user@example.com")
     html = _html(client)
-    # One shared toolbar: the buttons submit their forms via
-    # form="…", so Clock Out no longer lands alone on a second line.
+    # Clock In / Clock Out submit their forms via form="…"
+    # from the last row; Use my location sits on the search
+    # row instead of the buttons row.
     assert 'form="clockin-form"' in html
     assert 'form="clockout-form"' in html
     assert 'id="clockin-form"' in html and 'id="clockout-form"' in html
@@ -141,6 +142,31 @@ def test_clock_buttons_grouped_and_state_aware(client):
     assert "disabled" in _button(html, "Clock In")
     assert "disabled" not in _button(html, "Clock Out")
     assert "You are currently clocked in." in html
+
+
+def test_clock_card_rows_are_ordered_and_spread(client):
+    """Location name first, Latitude + Longitude side by side,
+    the search row carries Find address and Use my location,
+    the status is a heading, Clock In / Clock Out are the
+    last row, and the body spreads the rows down the card."""
+    login(client)
+    html = _html(client)
+    name = html.index('id="location_name"')
+    lat = html.index('id="latitude"')
+    lon = html.index('id="longitude"')
+    search = html.index('id="address-search"')
+    find = html.index('id="address-search-btn"')
+    use = html.index('id="use-location"')
+    status = html.index("You are not currently clocked in.")
+    clock_in = html.index('form="clockin-form"')
+    clock_out = html.index('form="clockout-form"')
+    assert name < lat < lon < search < find < use < status < clock_in < clock_out
+    # Lat/lng share a row (col-6 each).
+    assert html.count('class="col-6"') == 2
+    # The status is a heading, not small grey text.
+    assert '<h3 class="h5 mb-0 text-muted">You are not currently clocked in.</h3>' in html
+    # The body spreads the rows: flex column, space between.
+    assert "d-flex flex-column justify-content-between gap-3" in html
 
 
 def test_records_default_page_size_and_load_more(client):
@@ -396,7 +422,10 @@ def test_top_cards_are_equal_height(client):
     clock card is as tall as the map card."""
     login(client)
     html = _html(client, "/attendance?per_page=100")
-    assert html.count('class="card h-100"') == 2
+    # The clock card is flex-column as well (its body spreads
+    # the rows), so match h-100 loosely: both top cards carry it.
+    assert len(re.findall(r'class="card h-100[^"]*"', html)) == 2
+    assert 'class="card h-100 d-flex flex-column"' in html
     # The h-100 cards swallow their margin-bottom into the row,
     # so the row itself carries the gap to the records card.
     assert '<div class="row mb-3">' in html

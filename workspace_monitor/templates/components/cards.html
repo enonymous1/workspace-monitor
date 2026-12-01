@@ -4,6 +4,8 @@
    widget_card() is an AdminLTE small-box for a single metric.
    card() takes optional extras: cls (extra classes on the
    card, e.g. "h-100" for equal-height cards in a row),
+   body_cls (extra classes on the card body, e.g. a flex
+   column that spreads the body's rows down a tall card),
    info_modal (the id of a Bootstrap modal opened by an "i"
    button at the right of the header, e.g. a map key), and
    nav_prev_url / nav_next_url (the schedule's prev/next
@@ -18,7 +20,7 @@
    links). The nav anchor markup is load-bearing: the
    freeze's link rewrite matches this exact <a> shape,
    so keep class and label text as they are. #}
-{% macro card(title, cls="", info_modal=None, nav_prev_url=None, nav_next_url=None, title_html=None, header_actions_html=None) %}
+{% macro card(title, cls="", body_cls="", info_modal=None, nav_prev_url=None, nav_next_url=None, title_html=None, header_actions_html=None) %}
 <div class="card {{ cls }}">
   <div class="card-header{% if info_modal %} d-flex justify-content-between align-items-center{% endif %}{% if nav_prev_url %} card-header-schedule-nav{% endif %}">
     {% if nav_prev_url %}
@@ -42,9 +44,13 @@
     {% endif %}
     {% endif %}
   </div>
-  <div class="card-body">
-    {{ caller() }}
-  </div>
+  <div class="card-body {{ body_cls }}">
+    {# No whitespace between caller() and this </div>: a
+       trailing whitespace text node becomes a zero-height
+       anonymous flex item, and in a space-between body it
+       eats one gap's share at the bottom (measured 41px
+       of dead space below the clock card's buttons). #}
+    {{ caller() }}</div>
 </div>
 {% endmacro %}
 

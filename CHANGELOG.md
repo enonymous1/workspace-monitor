@@ -1,5 +1,39 @@
 # Changelog
 
+## 3.7.6 — 2026-12-01
+
+### Changed
+
+- **Clock in / out card, reordered to read top to bottom:**
+  Location name first, Latitude + Longitude side by side,
+  the address search with Find address and Use my location
+  on its row, the clock-in status as a heading (green while
+  clocked in, muted while out), then Clock In / Clock Out
+  last. The body is a flex column that spreads the rows
+  down the card's full height, so the card fills the space
+  beside the map instead of clustering at the top. On a
+  phone the search row wraps (input on top, buttons below)
+  and Latitude + Longitude stay side by side.
+- **Card macro gains `body_cls`:** extra classes on the
+  card body, for the clock card's flex column.
+
+### Fixed
+
+- **The search row wrapped at desktop.** Bootstrap's
+  `form-control` is `width: 100%`, and as a flex item that
+  claims the whole line and wraps the buttons below it.
+  The input's `flex-basis` is 0 now, so it grows to fill
+  what is left after the (small) buttons.
+- **41px of dead space below the buttons.** AdminLTE puts
+  a clearfix `::after` on `.card-body`; inside a flex body
+  the pseudo-element becomes a flex item and eats one
+  gap's share at the bottom — the same trap as
+  `.card-header::after` on the schedule nav, fixed the
+  same way (`content: none` on flex bodies only). A
+  trailing whitespace text node was suspected first and
+  ruled out by measurement: the node is gone from the
+  rendered HTML and the gap did not move.
+
 ## 3.7.5 — 2026-12-01
 
 ### Changed

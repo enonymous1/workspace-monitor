@@ -38,6 +38,18 @@ form.d-inline {
   overflow-x: auto;
 }
 
+/* AdminLTE puts a clearfix ::after on .card-body; inside a flex
+   body the pseudo-element becomes a flex item, and in a
+   space-between body it eats one gap's share at the bottom
+   (measured 41px of dead space below the clock card's
+   buttons — the same trap as .card-header::after on the
+   schedule nav, fixed the same way). Nothing in this app
+   floats inside a card body, so the clearfix is dropped
+   on flex bodies only. */
+.card-body.d-flex::after {
+  content: none;
+}
+
 .card-body table {
   margin-bottom: 0;
 }
