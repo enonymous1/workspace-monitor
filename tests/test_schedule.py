@@ -196,10 +196,19 @@ def test_default_view_is_week(client):
 def test_month_is_a_calendar_grid(client):
     login(client)
     today = date.today()
+    # The month grid follows the anchor — Monday of this
+    # week — not today: on a month-boundary week (today is
+    # Tuesday 2026-12-01, Monday was 2026-11-30) the grid is
+    # November, with December's first days in its last row.
+    # Derive the expected month from the anchor, never from
+    # today (the v3.5.1/v3.6.1 trap, third instance).
+    from datetime import timedelta
+
+    monday = today - timedelta(days=today.weekday())
     html = _html(client, "/schedule?view=month")
-    # The title is the month picker now: its value is this
-    # month, not a "November 2026" text.
-    assert f'value="{today.strftime("%Y-%m")}"' in html
+    # The title is the month picker now: its value is the
+    # anchor month, not a "November 2026" text.
+    assert f'value="{monday.strftime("%Y-%m")}"' in html
     assert 'type="month" name="week_start"' in html
     # Seven weekday columns, Mon first.
     assert (
@@ -210,7 +219,7 @@ def test_month_is_a_calendar_grid(client):
     # computed from the calendar, never hardcoded to one month.
     import calendar as calendar_module
 
-    first_weekday, days_in_month = calendar_module.monthrange(today.year, today.month)
+    first_weekday, days_in_month = calendar_module.monthrange(monday.year, monday.month)
     weeks = (first_weekday + days_in_month + 6) // 7
     grid = re.search(r'<table class="table table-bordered month-grid">(.*?)</table>', html, re.S)
     assert grid

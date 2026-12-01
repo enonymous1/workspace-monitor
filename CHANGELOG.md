@@ -1,5 +1,22 @@
 # Changelog
 
+## 3.7.3 — 2026-12-01
+
+### Fixed
+
+- **Date-fragile month test (test-only, no app change).**
+  `test_month_is_a_calendar_grid` failed on 2026-12-01 —
+  the third instance of the v3.5.1/v3.6.1 trap. It
+  expected the month picker to read today's month, but
+  the month grid follows the anchor (Monday of the
+  current week): today is Tuesday 2026-12-01, Monday was
+  2026-11-30, so the grid is November, with December's
+  first days in its last row. The test now derives the
+  expected month and grid weeks from the anchor Monday.
+  The app is correct and consistent — the month view
+  follows the same anchor as the week view, and the grid
+  spans Monday to Sunday so it always contains today.
+
 ## 3.7.2 — 2026-11-30
 
 ### Fixed
