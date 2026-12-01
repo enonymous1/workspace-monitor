@@ -216,8 +216,8 @@ def banner_html(role: str | None = None, role_links: dict[str, str] | None = Non
         "<strong>Static demo freeze — not the live app.</strong> "
         "These pages were rendered from the fictional demo dataset. "
         "Navigation and reading work; login, clock-in/out, mileage "
-        "add/upload, contact changes, and distance calculation do "
-        "not submit here. Run the app locally with "
+        "add/upload, contact changes, user changes, and distance "
+        "calculation do not submit here. Run the app locally with "
         "<code>python run_app.py</code> for the real thing."
     )
     if role is not None and role_links:

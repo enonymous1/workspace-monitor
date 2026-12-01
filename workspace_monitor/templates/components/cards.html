@@ -16,13 +16,15 @@
    text is the fallback when it is absent, so the card
    still has a name without it), and header_actions_html
    (raw HTML for the right of a nav header, e.g. the
-   schedule's Export/Print — only rendered with nav
-   links). The nav anchor markup is load-bearing: the
+   schedule's Export/Print on a nav header, or the Users
+   card's Add button on a plain header — never combined
+   with info_modal on one card). The nav anchor markup
+   is load-bearing: the
    freeze's link rewrite matches this exact <a> shape,
    so keep class and label text as they are. #}
 {% macro card(title, cls="", body_cls="", info_modal=None, nav_prev_url=None, nav_next_url=None, title_html=None, header_actions_html=None) %}
 <div class="card {{ cls }}">
-  <div class="card-header{% if info_modal %} d-flex justify-content-between align-items-center{% endif %}{% if nav_prev_url %} card-header-schedule-nav{% endif %}">
+  <div class="card-header{% if info_modal or header_actions_html %} d-flex justify-content-between align-items-center{% endif %}{% if nav_prev_url %} card-header-schedule-nav{% endif %}">
     {% if nav_prev_url %}
     <div class="schedule-nav-spacer"></div>
     <div class="schedule-nav-centre">
@@ -34,13 +36,19 @@
     </div>
     <div class="schedule-header-actions">{% if header_actions_html %}{{ header_actions_html|safe }}{% endif %}</div>
     {% else %}
-    <h3 class="card-title{% if info_modal %} mb-0{% endif %}">{% if title_html %}{{ title_html|safe }}{% else %}{{ title }}{% endif %}</h3>
+    <h3 class="card-title{% if info_modal or header_actions_html %} mb-0{% endif %}">{% if title_html %}{{ title_html|safe }}{% else %}{{ title }}{% endif %}</h3>
     {% if info_modal %}
     {# ms-auto, not justify-content-between alone: AdminLTE's
        .card-header::after clearfix is a zero-width flex item,
        so space-between parks this button mid-header. The auto
        margin pushes it flush right instead. #}
     <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-bs-toggle="modal" data-bs-target="#{{ info_modal }}" aria-label="About this card"><i class="bi bi-info-circle"></i></button>
+    {% endif %}
+    {% if header_actions_html %}
+    {# Same ms-auto rule as the info button above: the wrapper
+       carries the auto margin, so the actions sit flush right
+       instead of mid-header. #}
+    <div class="ms-auto">{{ header_actions_html|safe }}</div>
     {% endif %}
     {% endif %}
   </div>

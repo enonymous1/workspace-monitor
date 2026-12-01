@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from conftest import login
 
 
@@ -91,6 +93,38 @@ def test_admin_cannot_suspend_self(client):
     )
     assert "cannot suspend your own" in response.get_data(as_text=True).lower()
     assert client.get("/").status_code == 200
+
+
+def test_users_page_has_modal_not_inline_forms(client):
+    """Add / Update / Reset live in one shared modal now: the
+    page has a + button in the All users header, an Edit button
+    per row, and the modal — and none of the three old cards."""
+    login(client)
+    html = client.get("/users").get_data(as_text=True)
+    assert 'id="user-editor-modal"' in html
+    assert 'class="btn btn-sm btn-outline-secondary user-add"' in html
+    assert html.count('user-edit"') == 15
+    assert '<h3 class="card-title">Add user</h3>' not in html
+    assert '<h3 class="card-title">Update user</h3>' not in html
+    assert "Reset a user's password" not in html
+    assert 'id="user-reset-collapse"' in html
+    assert 'id="user-editor-password-wrap"' in html
+
+
+def test_last_login_is_friendly_local_time(client):
+    """Stored UTC ISO -> 'Nov 30, 2026, 9:22 AM EST'; never
+    signed in -> 'Never'; garbage passes through."""
+    from workspace_monitor.helpers import format_last_login
+
+    assert format_last_login("2026-11-30T14:22:10+00:00") == "Nov 30, 2026, 9:22 AM EST"
+    assert format_last_login("2026-07-01T14:22:10+00:00") == "Jul 1, 2026, 10:22 AM EDT"
+    assert format_last_login(None) == "Never"
+    assert format_last_login("") == "Never"
+    assert format_last_login("garbage") == "garbage"
+    login(client)
+    html = client.get("/users").get_data(as_text=True)
+    assert re.search(r"[A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2} [AP]M E[SD]T", html)
+    assert 'title="20' in html  # raw UTC rides along on hover
 
 
 def test_collateral_crud_and_mailout_reduces_stock(client):

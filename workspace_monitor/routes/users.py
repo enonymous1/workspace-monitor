@@ -17,7 +17,12 @@ from flask import Blueprint, flash, redirect, render_template, request, url_for
 
 from workspace_monitor.auth import Role, hash_password
 from workspace_monitor.database import get_db_connection
-from workspace_monitor.helpers import admin_required, get_current_user, login_required
+from workspace_monitor.helpers import (
+    admin_required,
+    format_last_login,
+    get_current_user,
+    login_required,
+)
 from workspace_monitor.user_colors import build_user_colors, is_valid_color
 
 bp = Blueprint("users", __name__)
@@ -37,10 +42,17 @@ def users():
     finally:
         conn.close()
     user_colors = build_user_colors([email for email, _ in roster], dict(roster))
+    rendered = []
+    for r in rows:
+        row = dict(r)
+        # Friendly local time for the table; the raw UTC value
+        # rides along as the cell's title attribute.
+        row["last_login_display"] = format_last_login(row["last_login_time"])
+        rendered.append(row)
     return render_template(
         "users.html",
         user=get_current_user(),
-        rows=[dict(r) for r in rows],
+        rows=rendered,
         user_colors=user_colors,
     )
 

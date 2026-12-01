@@ -447,6 +447,25 @@ def test_freeze_schedule_has_no_editor(tmp_path, monkeypatch):
     assert 'type="month" name="week_start"' in month
 
 
+def test_freeze_users_modal_and_banner(tmp_path, monkeypatch):
+    """Unlike the schedule editor, the users modal IS frozen:
+    opening and filling it is pure client-side, so it works on
+    the static demo; only the submits are inert, and the banner
+    now says user changes do not submit here."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+    html = (out_dir / "users.html").read_text(encoding="utf-8")
+    assert 'id="user-editor-modal"' in html
+    assert 'user-add"' in html
+    assert html.count('user-edit"') == 15
+    assert "user changes" in html
+
+
 def test_freeze_home_shows_demo_data(tmp_path, monkeypatch):
     repo_root = Path(__file__).resolve().parent.parent
     sys.path.insert(0, str(repo_root / "scripts"))

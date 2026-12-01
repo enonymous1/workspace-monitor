@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.7.8 — 2026-12-01
+
+### Changed
+
+- **Users page: Add, Update, and Reset are modals now.**
+  The three form cards are gone. A **+** button sits at
+  the right of the All users header and opens an Add user
+  modal; every row has an **Edit** button beside Suspend
+  that opens the same modal prefilled with that user's
+  name, department, title, and role (the email is the
+  update key, so it shows as read-only text). The Edit
+  modal has a **Reset password** button that reveals the
+  new-password fields in place — no more typing an email
+  into a separate card. The same endpoints serve the
+  modals; no route changed. The card macro's
+  `header_actions_html` now also renders on plain headers
+  (it used to be nav-only), with the same `ms-auto` rule
+  that keeps the info button flush right.
+- **Last login is readable:** the stored UTC timestamp
+  now shows as local Virginia time, e.g. "Dec 1, 2026,
+  2:51 AM EST" (EDT in summer), with the raw UTC value
+  on hover and "Never" for accounts that have never
+  signed in.
+- **Frozen demo banner** now says user changes do not
+  submit here. The modal itself is frozen too — opening
+  and filling it is pure client-side, so it works on the
+  static demo; only the submits are inert, like every
+  other frozen form.
+
 ## 3.7.7 — 2026-12-01
 
 ### Added

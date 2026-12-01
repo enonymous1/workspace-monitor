@@ -9,12 +9,41 @@ by re-reading the user on every request.
 from __future__ import annotations
 
 import secrets
+from datetime import datetime
 from functools import wraps
+from zoneinfo import ZoneInfo
 
 from flask import abort, flash, g, redirect, request, session, url_for
 
 from workspace_monitor.auth import Role, is_privileged
 from workspace_monitor.database import get_db_connection
+
+# The workspace is in Virginia; last-login times are shown in
+# local time there. The stored value is an aware UTC ISO string
+# (see auth.login); a naive value is read as UTC, and anything
+# unparsable is returned as-is rather than breaking the page.
+LOCAL_TZ = ZoneInfo("America/New_York")
+
+
+def format_last_login(value: str | None) -> str:
+    """'2026-11-30T14:22:10+00:00' -> 'Nov 30, 2026, 9:22 AM EST'.
+
+    None / empty means the user has never signed in.
+    """
+    if not value:
+        return "Never"
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=ZoneInfo("UTC"))
+    local = moment.astimezone(LOCAL_TZ)
+    hour = local.hour % 12 or 12
+    ampm = "AM" if local.hour < 12 else "PM"
+    # NB: {local:%M:02d} does NOT work — everything after the
+    # colon is the strftime spec, so ":02d" would print literally.
+    return f"{local:%b} {local.day}, {local:%Y}, {hour}:{local.minute:02d} {ampm} {local:%Z}"
 
 
 def get_current_user() -> dict | None:
