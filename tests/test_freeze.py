@@ -364,6 +364,14 @@ def test_freeze_attendance_works_in_browser(tmp_path, monkeypatch):
     # the Showing line in the live format.
     assert "No records match these filters." in html
     assert "day-group-header" in html
+    # The script rewrites each day-group header's count to
+    # the day's total under the current filters (matching
+    # rows, not just the rows Load more has revealed): the
+    # frozen all-users total would otherwise survive a
+    # filter — "Tuesday, December 1, 2026 — 15 records"
+    # under Amanda's single row.
+    assert "matching.indexOf(next) !== -1" in html
+    assert "record' + (count === 1 ? '' : 's')" in html
     # Standard's render has no User dropdown, but the script
     # still runs: search, status, sort, show, and Load more
     # work over their own 5 rows (the user check is skipped

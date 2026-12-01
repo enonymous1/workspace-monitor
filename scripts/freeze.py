@@ -427,9 +427,25 @@ FREEZE_ATTENDANCE_FILTER_SCRIPT = """<script>
       if (flat) { header.style.display = 'none'; return; }
       var next = header.nextElementSibling;
       var anyVisible = false;
+      // The header's count is the day's total under the
+      // current filters — the same number the live app
+      // renders — not the frozen all-users total, and not
+      // just the rows Load more has revealed so far. Count
+      // matching rows, not visible ones: with per_page=20
+      // a 15-row day shows 5 rows on page 1 but its header
+      // still reads 15. The count is rewritten from the
+      // label each time, so clearing the filter restores
+      // the original totals.
+      var count = 0;
       while (next && !next.classList.contains('day-group-header')) {
-        if (next.style.display !== 'none') { anyVisible = true; break; }
+        if (matching.indexOf(next) !== -1) count++;
+        if (next.style.display !== 'none') anyVisible = true;
         next = next.nextElementSibling;
+      }
+      var th = header.querySelector('th');
+      if (th) {
+        var label = th.textContent.split(' — ')[0];
+        th.textContent = label + ' — ' + count + ' record' + (count === 1 ? '' : 's');
       }
       header.style.display = anyVisible ? '' : 'none';
     });

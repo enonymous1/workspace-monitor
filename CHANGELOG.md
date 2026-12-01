@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.7.4 — 2026-12-01
+
+### Fixed
+
+- **Frozen day-group headers kept the all-users count
+  under a filter.** Filtering the frozen attendance page
+  to one user hid the other rows but left each header at
+  "— 15 records" while the footer said "Showing 5 of 5
+  records." The live app was already right (its grouped
+  query reuses the page's WHERE); the frozen filter
+  script only hid headers with no visible row and never
+  rewrote their counts. The script now rewrites each
+  header to the day's total under the current filters —
+  matching rows, not just the rows Load more has
+  revealed, so a half-shown day still reads its full
+  total — and clearing the filter restores the original
+  totals.
+
 ## 3.7.3 — 2026-12-01
 
 ### Fixed
