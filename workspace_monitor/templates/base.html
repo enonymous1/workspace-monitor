@@ -75,7 +75,7 @@
         </li>
         {% endif %}
         <li class="nav-item ms-2">
-          <button type="button" id="theme-toggle" class="btn btn-sm btn-outline-secondary" aria-label="Toggle dark mode">Dark</button>
+          <button type="button" id="theme-toggle" class="btn btn-sm btn-outline-secondary" aria-label="Toggle dark mode"><i class="bi bi-moon-fill"></i></button>
         </li>
       </ul>
     </div>
@@ -184,8 +184,14 @@
     var button = document.getElementById("theme-toggle");
     if (!button) return;
     function label() {
+      // The icon is the mode the button switches TO, same as
+      // the old Light/Dark text: sun in dark mode, moon in
+      // light mode. (The button's initial icon above is the
+      // moon; this runs on load and corrects it.)
       var dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
-      button.textContent = dark ? "Light" : "Dark";
+      button.innerHTML = dark
+        ? '<i class="bi bi-sun-fill"></i>'
+        : '<i class="bi bi-moon-fill"></i>';
       button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
     }
     button.addEventListener("click", function () {

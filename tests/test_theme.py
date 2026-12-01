@@ -19,6 +19,12 @@ def test_toggle_present_on_login_and_home(client):
     assert "prefers-color-scheme" in login_html
     assert "data-bs-theme" in login_html
     assert "wm-theme" in login_html
+    # Sun/moon icon, not Light/Dark text: the icon is the mode
+    # the button switches to (sun in dark mode, moon in light).
+    assert "bi-sun-fill" in login_html
+    assert "bi-moon-fill" in login_html
+    assert ">Dark<" not in login_html
+    assert ">Light<" not in login_html
     login(client)
     home_html = client.get("/").get_data(as_text=True)
     assert 'id="theme-toggle"' in home_html

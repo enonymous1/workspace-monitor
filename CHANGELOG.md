@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.7.9 — 2026-12-01
+
+### Changed
+
+- **Users colour picker saves itself:** the per-row
+  Save button is gone. Picking a colour submits at
+  once, like the filter dropdowns and the View-as
+  select already do. The Reset button still appears
+  only when a custom colour is set. On the frozen demo
+  the picker stays inert — the freeze strips the
+  auto-submit, like every other frozen form.
+- **Edit buttons are blue now** (`btn-outline-primary`)
+  instead of the grey outline that read as disabled
+  next to Suspend's yellow.
+- **Theme toggle is a sun/moon icon** instead of the
+  Light/Dark text: a sun shows in dark mode, a moon in
+  light mode — the icon is the mode the button switches
+  to, same as the old label. Logout stays the quiet
+  grey outline in the header.
+
 ## 3.7.8 — 2026-12-01
 
 ### Changed

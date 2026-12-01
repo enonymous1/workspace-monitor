@@ -23,14 +23,18 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="email" value="{{ row.email }}">
           <span class="user-dot" style="background-color: {{ user_colors[row.email] }};"></span>
-          <input type="color" name="color" value="{{ user_colors[row.email] }}" aria-label="Colour for {{ row.full_name }}">
-          <button type="submit" name="action" value="save" class="btn btn-sm btn-outline-secondary">Save</button>
+          {# No Save button: picking a colour submits at once,
+             like the filter dropdowns and the View-as select.
+             The freeze strips this onchange (a programmatic
+             submit would bypass its onsubmit guard), so the
+             frozen picker stays inert, like every frozen form. #}
+          <input type="color" name="color" value="{{ user_colors[row.email] }}" onchange="this.form.submit()" aria-label="Colour for {{ row.full_name }}">
           {% if row.color %}<button type="submit" name="action" value="reset" class="btn btn-sm btn-outline-secondary">Reset</button>{% endif %}
         </form>
       </td>
       <td>
         <div class="d-flex gap-1">
-          <button type="button" class="btn btn-sm btn-outline-secondary user-edit" data-email="{{ row.email }}" data-full-name="{{ row.full_name }}" data-department="{{ row.department }}" data-title="{{ row.title }}" data-role="{{ row.role }}">Edit</button>
+          <button type="button" class="btn btn-sm btn-outline-primary user-edit" data-email="{{ row.email }}" data-full-name="{{ row.full_name }}" data-department="{{ row.department }}" data-title="{{ row.title }}" data-role="{{ row.role }}">Edit</button>
           {% if row.is_suspended %}
           <form method="post" action="{{ url_for('users.reactivate_user') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
