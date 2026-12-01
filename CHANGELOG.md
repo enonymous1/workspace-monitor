@@ -1,5 +1,16 @@
 # Changelog
 
+## 3.7.7 — 2026-12-01
+
+### Added
+
+- **`SECURITY.md`:** vulnerabilities go through GitHub's
+  private vulnerability reporting, not public issues. It
+  also says the documented demo password (`Demo1234!`) is
+  not a finding, and only the latest commit on `main` is
+  supported. (Private vulnerability reporting itself is a
+  repository setting — enable it on the Security tab.)
+
 ## 3.7.6 — 2026-12-01
 
 ### Changed

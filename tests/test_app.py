@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
 from conftest import login
 
@@ -210,3 +211,12 @@ def test_distance_page_get_and_cache(monkeypatch, client):
     response = client.post("/distance", data={"start": "A", "end": "B"}, follow_redirects=True)
     assert "43.11" in response.get_data(as_text=True)
     assert calls == []
+
+
+def test_security_policy_points_at_private_reporting():
+    """SECURITY.md exists, points at private vulnerability
+    reporting, and says the documented demo password is
+    not a finding."""
+    policy = (Path(__file__).resolve().parent.parent / "SECURITY.md").read_text(encoding="utf-8")
+    assert "private vulnerability reporting" in policy
+    assert "Demo1234!" in policy
