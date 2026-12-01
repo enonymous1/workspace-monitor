@@ -24,7 +24,7 @@
    so keep class and label text as they are. #}
 {% macro card(title, cls="", body_cls="", info_modal=None, nav_prev_url=None, nav_next_url=None, title_html=None, header_actions_html=None) %}
 <div class="card {{ cls }}">
-  <div class="card-header{% if info_modal or header_actions_html %} d-flex justify-content-between align-items-center{% endif %}{% if nav_prev_url %} card-header-schedule-nav{% endif %}">
+  <div class="card-header{% if (info_modal or header_actions_html) and not nav_prev_url %} d-flex justify-content-between align-items-center{% endif %}{% if nav_prev_url %} card-header-schedule-nav{% endif %}">
     {% if nav_prev_url %}
     <div class="schedule-nav-spacer"></div>
     <div class="schedule-nav-centre">

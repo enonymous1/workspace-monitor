@@ -29,6 +29,16 @@
   static demo; only the submits are inert, like every
   other frozen form.
 
+### Fixed
+
+- The shared card macro no longer puts `d-flex` on
+  schedule nav headers: Bootstrap's `d-flex` is
+  `!important` and would have overridden the header's
+  grid, breaking the centred prev/picker/next group.
+  Caught by the schedule header test; the first full
+  run's piped gate masked the failure, so this fix
+  lands as a second commit on top of the same version.
+
 ## 3.7.7 — 2026-12-01
 
 ### Added
