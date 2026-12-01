@@ -1,5 +1,37 @@
 # Changelog
 
+## 3.7.5 — 2026-12-01
+
+### Changed
+
+- **Schedule layout: Filters and Calendar Legend share a
+  row.** Filters takes 75% (`col-lg-9`), the legend the
+  remaining 25% (`col-lg-3`), equal height, above the
+  content card; the legend used to sit full-width below
+  it. On mobile they stack.
+- **The content card's header is one centred group plus
+  actions.** ‹ Previous, the date picker, and Next › sit
+  together in the middle; Export (.ics) and Print moved
+  from the Filters card to the header's right end. The
+  export link now lives inside `#schedule-content`, so it
+  swaps with the content on a refresh and always carries
+  the fresh view's URL (the old sync-from-the-fetched-page
+  step is gone). On a narrow screen the header stacks:
+  the group on top, the actions centred below it.
+
+### Fixed
+
+- **Mobile header centring.** The centred group measured
+  10px right of centre at 390px: a `1fr` grid track is
+  `minmax(auto, 1fr)` and will not shrink below the
+  group's min-content, so the over-wide group overflowed
+  its track instead of centring. The mobile gaps and
+  picker cap are trimmed until the group fits, and the
+  desktop picker cap now sits before the mobile block in
+  the stylesheet — same specificity, so the later rule
+  wins, and the mobile 148px cap was losing to the
+  desktop 170px cap until the order was fixed.
+
 ## 3.7.4 — 2026-12-01
 
 ### Fixed

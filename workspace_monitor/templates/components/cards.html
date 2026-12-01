@@ -7,28 +7,39 @@
    info_modal (the id of a Bootstrap modal opened by an "i"
    button at the right of the header, e.g. a map key), and
    nav_prev_url / nav_next_url (the schedule's prev/next
-   links, rendered as link buttons left and right of a
-   centred title — the two are never combined with
-   info_modal on one card), and title_html (raw HTML for
-   the centre of a nav header, e.g. the schedule's date
-   picker — the title text is the fallback when it is
-   absent, so the card still has a name without it). #}
-{% macro card(title, cls="", info_modal=None, nav_prev_url=None, nav_next_url=None, title_html=None) %}
+   links, rendered with the title as one centred group —
+   the two are never combined with info_modal on one
+   card), and title_html (raw HTML for the centre of a nav
+   header, e.g. the schedule's date picker — the title
+   text is the fallback when it is absent, so the card
+   still has a name without it), and header_actions_html
+   (raw HTML for the right of a nav header, e.g. the
+   schedule's Export/Print — only rendered with nav
+   links). The nav anchor markup is load-bearing: the
+   freeze's link rewrite matches this exact <a> shape,
+   so keep class and label text as they are. #}
+{% macro card(title, cls="", info_modal=None, nav_prev_url=None, nav_next_url=None, title_html=None, header_actions_html=None) %}
 <div class="card {{ cls }}">
   <div class="card-header{% if info_modal %} d-flex justify-content-between align-items-center{% endif %}{% if nav_prev_url %} card-header-schedule-nav{% endif %}">
     {% if nav_prev_url %}
-    <a class="btn btn-link schedule-nav" href="{{ nav_prev_url }}">‹ Previous</a>
-    {% endif %}
+    <div class="schedule-nav-spacer"></div>
+    <div class="schedule-nav-centre">
+      <a class="btn btn-link schedule-nav" href="{{ nav_prev_url }}">‹ Previous</a>
+      <h3 class="card-title mb-0">{% if title_html %}{{ title_html|safe }}{% else %}{{ title }}{% endif %}</h3>
+      {% if nav_next_url %}
+      <a class="btn btn-link schedule-nav" href="{{ nav_next_url }}">Next ›</a>
+      {% endif %}
+    </div>
+    <div class="schedule-header-actions">{% if header_actions_html %}{{ header_actions_html|safe }}{% endif %}</div>
+    {% else %}
     <h3 class="card-title{% if info_modal %} mb-0{% endif %}">{% if title_html %}{{ title_html|safe }}{% else %}{{ title }}{% endif %}</h3>
-    {% if nav_next_url %}
-    <a class="btn btn-link schedule-nav" href="{{ nav_next_url }}">Next ›</a>
-    {% endif %}
     {% if info_modal %}
     {# ms-auto, not justify-content-between alone: AdminLTE's
        .card-header::after clearfix is a zero-width flex item,
        so space-between parks this button mid-header. The auto
        margin pushes it flush right instead. #}
     <button type="button" class="btn btn-sm btn-outline-secondary ms-auto" data-bs-toggle="modal" data-bs-target="#{{ info_modal }}" aria-label="About this card"><i class="bi bi-info-circle"></i></button>
+    {% endif %}
     {% endif %}
   </div>
   <div class="card-body">

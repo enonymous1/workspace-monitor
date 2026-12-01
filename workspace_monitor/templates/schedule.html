@@ -3,8 +3,9 @@
 {% block title %}Schedule — workspace-monitor{% endblock %}
 {% block content %}
 <h1>Workspace Schedule &amp; Calendar</h1>
-<div class="no-print">
-    {% call card("Filters") %}
+<div class="row">
+  <div class="col-lg-9 no-print">
+    {% call card("Filters", cls="h-100") %}
 {% if can_edit %}
 <p>Click a day to add an event, or an event to edit or delete it.</p>
 {% else %}
@@ -48,12 +49,17 @@
   <a class="btn btn-outline-secondary" href="{{ clear_url }}">Clear</a>
 </form>
 
-<div class="mt-2">
-  <a class="btn btn-outline-secondary" href="{{ export_url }}" id="schedule-export">Export (.ics)</a>
-  <button type="button" class="btn btn-outline-secondary" onclick="window.print()">Print</button>
-</div>
-
     {% endcall %}
+  </div>
+  <div class="col-lg-3">
+    {% call card("Calendar Legend", cls="h-100") %}
+<ul>
+  {% for event_type, badge in badges.items() %}
+  <li><span class="badge {{ badge }}">{{ event_type }}</span></li>
+  {% endfor %}
+</ul>
+    {% endcall %}
+  </div>
 </div>
 <div id="schedule-content">
 {# The title of the content card IS the date picker: a date
@@ -61,8 +67,14 @@
    It sits outside the filters form, so form="schedule-filters"
    keeps it part of the filters (and the live refresh). #}
 {% set date_input = '<input type="' ~ ('month' if view == 'month' else 'date') ~ '" name="week_start" value="' ~ (anchor.strftime('%Y-%m') if view == 'month' else anchor.isoformat()) ~ '" form="schedule-filters" class="form-control" aria-label="' ~ ('Pick a month' if view == 'month' else 'Pick a date') ~ '">' %}
+{# Export/Print live at the right of the content card's
+   header now (the card macro's header_actions_html), not
+   in the Filters card — and inside #schedule-content, so
+   they swap with the content on a refresh and always
+   carry the fresh view's export URL. #}
+{% set header_actions %}<a class="btn btn-outline-secondary" href="{{ export_url }}" id="schedule-export">Export (.ics)</a> <button type="button" class="btn btn-outline-secondary" onclick="window.print()">Print</button>{% endset %}
 {% if view == 'month' %}
-    {% call card(month_label, nav_prev_url=prev_url, nav_next_url=next_url, title_html=date_input) %}
+    {% call card(month_label, nav_prev_url=prev_url, nav_next_url=next_url, title_html=date_input, header_actions_html=header_actions) %}
 <table class="table table-bordered month-grid">
   <thead><tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr></thead>
   <tbody>
@@ -82,7 +94,7 @@
 </table>
     {% endcall %}
 {% elif view == 'list' %}
-    {% call card("Events " ~ range_start.isoformat() ~ " to " ~ range_end.isoformat(), nav_prev_url=prev_url, nav_next_url=next_url, title_html=date_input) %}
+    {% call card("Events " ~ range_start.isoformat() ~ " to " ~ range_end.isoformat(), nav_prev_url=prev_url, nav_next_url=next_url, title_html=date_input, header_actions_html=header_actions) %}
 {% if can_edit %}<!-- LIVE-ONLY-START --><button type="button" class="btn btn-outline-secondary mb-2 event-add" data-date="{{ range_start.isoformat() }}">Add event</button><!-- LIVE-ONLY-END -->{% endif %}
 {% if events %}
 <table class="table table-striped table-hover">
@@ -106,7 +118,7 @@
 {% else %}
 {# Week is a kanban board: one card per day, seven across.
    The flat chronological table is the List view, not this one. #}
-    {% call card("Week of " ~ weeks[0][0].date.isoformat(), nav_prev_url=prev_url, nav_next_url=next_url, title_html=date_input) %}
+    {% call card("Week of " ~ weeks[0][0].date.isoformat(), nav_prev_url=prev_url, nav_next_url=next_url, title_html=date_input, header_actions_html=header_actions) %}
 <div class="schedule-kanban">
   {% for day in weeks[0] %}
   <div class="card day-card h-100">
@@ -312,13 +324,10 @@
           if (!fresh) throw new Error("no schedule content in response");
           content.replaceWith(fresh);
           content = fresh;
-          // The Export link lives in the Filters card, which is
-          // never swapped: sync it to the view the content now
-          // shows. The chips already match — prev/next preserve
-          // the user filter.
-          var freshExport = doc.getElementById("schedule-export");
-          var liveExport = document.getElementById("schedule-export");
-          if (freshExport && liveExport) liveExport.href = freshExport.href;
+          // The Export link lives in the content header now,
+          // so it swaps with the content and already carries
+          // the fresh view's URL — no sync needed. The chips
+          // already match — prev/next preserve the user filter.
           if (push) history.pushState(null, "", url);
         })
         .catch(function () {
@@ -353,12 +362,4 @@
   })();
 </script>
 <!-- LIVE-ONLY-END -->
-
-    {% call card("Calendar Legend") %}
-<ul>
-  {% for event_type, badge in badges.items() %}
-  <li><span class="badge {{ badge }}">{{ event_type }}</span></li>
-  {% endfor %}
-</ul>
-    {% endcall %}
 {% endblock %}

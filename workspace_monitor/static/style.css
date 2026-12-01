@@ -129,20 +129,56 @@ main h1 {
 }
 .card-header-schedule-nav .card-title {
   margin-bottom: 0;
+}
+/* The centre cell holds prev + picker + next as one group;
+   the grid's 1fr columns on either side centre it, and the
+   actions (Export/Print) sit at the right. On a narrow
+   screen the header stacks: the group on top, the actions
+   centred below it. */
+.card-header-schedule-nav .schedule-nav-centre {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   justify-self: center;
 }
-.card-header-schedule-nav a.schedule-nav:first-child {
-  justify-self: start;
-}
-.card-header-schedule-nav a.schedule-nav:last-child {
+.card-header-schedule-nav .schedule-header-actions {
   justify-self: end;
+  display: flex;
+  gap: 0.5rem;
 }
 /* The content card's title IS the date picker (a date input
    in week/list views, a month input in month view). The
    centre column is auto-sized, so cap the picker or a wide
-   date field stretches the header. */
+   date field stretches the header. This rule must sit BEFORE
+   the mobile block below: same specificity, so the later
+   rule wins, and the mobile 148px cap would lose to it. */
 .card-header-schedule-nav input[name="week_start"] {
   max-width: 170px;
+}
+@media (max-width: 767.98px) {
+  .card-header-schedule-nav {
+    grid-template-columns: 1fr;
+    row-gap: 0.5rem;
+  }
+  .card-header-schedule-nav .schedule-nav-spacer {
+    display: none;
+  }
+  .card-header-schedule-nav .schedule-header-actions {
+    justify-self: center;
+  }
+  /* The centre group must fit the ~316px content box: a
+     1fr track is minmax(auto, 1fr) and will not shrink
+     below the group's min-content, so an over-wide group
+     overflows the track and parks off-centre (measured
+     10px right at 390px). Trim the gaps and the picker
+     until the group fits, then the track sizes to the
+     container and the group truly centres. */
+  .card-header-schedule-nav .schedule-nav-centre {
+    gap: 0.25rem;
+  }
+  .card-header-schedule-nav input[name="week_start"] {
+    max-width: 148px;
+  }
 }
 /* Clickable schedule events (live editor): the pill, badge,
    or table row that opens the editor for that event. */

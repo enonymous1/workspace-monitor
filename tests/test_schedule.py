@@ -371,11 +371,11 @@ def test_schedule_events_carry_user_email_for_freeze_filter(client):
 
 def test_prev_next_are_link_buttons_in_the_content_card(client):
     """Prev/next live in the content card's header, not the
-    Filters card: ‹ Previous as a left link button, the
-    "Week of …" title centred, Next › as a right link button.
-    The labels carry no view word, so the buttons stay one
-    width in every view; Clear is the only outline-secondary
-    button left in the Filters card."""
+    Filters card: ‹ Previous, the date picker, and Next ›
+    as one centred group, with Export and Print at the
+    header's right. The labels carry no view word, so the
+    buttons stay one width in every view; Clear is the only
+    outline-secondary button left in the Filters card."""
     login(client)
     html = _html(client, "/schedule?view=week")
     assert "Previous week" not in html and "Next week" not in html
@@ -389,17 +389,39 @@ def test_prev_next_are_link_buttons_in_the_content_card(client):
     )
     assert prev and nxt
     # Order in the markup: Previous, then the centred
-    # title (the date picker now), then Next — all inside
-    # the one content card's header.
+    # title (the date picker now), then Next, then Export
+    # and Print — all inside the one content card's header.
     title = html.index('name="week_start"')
-    assert prev.start() < title < nxt.start()
+    export = html.index('id="schedule-export"')
+    printing = html.index('onclick="window.print()"')
+    assert prev.start() < title < nxt.start() < export < printing
     assert html.count('class="btn btn-link schedule-nav"') == 2
     assert html.count('class="card-header card-header-schedule-nav"') == 1
+    # Export/Print moved out of the Filters card: neither
+    # appears before the content card starts.
+    before_content = html.split('id="schedule-content"', 1)[0]
+    assert "schedule-export" not in before_content
+    assert "window.print()" not in before_content
     # Clear is still an outline-secondary button in the form.
     assert re.search(
         r'class="btn btn-outline-secondary" href="/schedule\?view=week[^"]*">Clear</a>',
         html,
     )
+
+
+def test_filters_and_legend_share_a_row(client):
+    """Filters takes 75% (col-lg-9), the Calendar Legend the
+    remaining 25% (col-lg-3), side by side above the content
+    card — the legend used to sit full-width below it. Both
+    cards are h-100 so the row is one height."""
+    login(client)
+    html = _html(client, "/schedule?view=week")
+    filters_at = html.index(">Filters</h3>")
+    legend_at = html.index(">Calendar Legend</h3>")
+    content_at = html.index('id="schedule-content"')
+    assert html.index("col-lg-9") < filters_at
+    assert filters_at < html.index("col-lg-3") < legend_at < content_at
+    assert html.count('class="card h-100"') == 2
 
 
 def test_invalid_view_falls_back_to_week(client):
@@ -448,8 +470,9 @@ def test_filters_auto_apply_without_a_show_button(client):
     )
     # The hidden submit keeps Enter working in the date field.
     assert 'type="submit" class="visually-hidden" tabindex="-1"' in html
-    # The export link is updated from the fetched page, so it
-    # stays in step with the filters.
+    # The export link lives in the content header now, so it
+    # swaps with the content and always carries the fresh
+    # view's URL — no sync needed.
     assert "schedule-export" in html
 
 
