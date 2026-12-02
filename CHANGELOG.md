@@ -1,5 +1,28 @@
 # Changelog
 
+## 3.7.11 — 2026-12-02
+
+### Changed
+
+- **The Filters/Legend row no longer sits on the content
+  card.** Both cards are `h-100`, which swallows their
+  bottom margin, so the row itself now carries `mb-3` —
+  16px of air above the calendar card, same fix as the
+  attendance top row.
+- **Day cards read as separate cards:** the kanban grid
+  gap is 1rem (was 0.5rem), so the 8px sliver that
+  vanished in dark mode is a clear 16px now.
+- **Filter chips are readable:** unchecked chips and the
+  Clear button use the theme's secondary text colour
+  instead of the raw outline-secondary grey — 7.31:1
+  contrast in dark mode, 6.73:1 in light (was 3.29:1).
+  Checked chips still fill grey, and hover still shows
+  Bootstrap's white-on-grey.
+- **Calendar Legend is bigger, no bullets:** the list
+  markers are gone (the badge is the marker) and the
+  list is a size up, so the badges read 15px instead
+  of 12px.
+
 ## 3.7.10 — 2026-12-01
 
 ### Changed

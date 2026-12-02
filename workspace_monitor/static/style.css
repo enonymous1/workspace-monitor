@@ -72,7 +72,7 @@ main h1 {
 .schedule-kanban {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 0.5rem;
+  gap: 1rem;
 }
 @media (max-width: 900px) {
   .schedule-kanban {
@@ -93,6 +93,16 @@ main h1 {
    their own bottom margin, the grid gap handles spacing. */
 .schedule-kanban .day-card {
   margin-bottom: 0;
+}
+/* Filter chips: an unchecked outline-secondary label uses
+   Bootstrap's raw secondary grey, which is unreadable on a
+   dark card — use the theme's secondary text colour instead.
+   Checked chips keep their filled state, and hover keeps
+   Bootstrap's white-on-grey, so both are excluded. The Clear
+   link gets the same treatment. */
+#schedule-filters .btn-check:not(:checked) + label.btn-outline-secondary:not(:hover),
+#schedule-filters a.btn-outline-secondary:not(:hover) {
+  color: var(--bs-secondary-color);
 }
 /* Names wrap between words, never mid-word: "System
    Administrato r" was the same unreadable break the bare

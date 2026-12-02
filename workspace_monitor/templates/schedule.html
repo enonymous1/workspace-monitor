@@ -3,7 +3,11 @@
 {% block title %}Schedule — workspace-monitor{% endblock %}
 {% block content %}
 <h1>Workspace Schedule &amp; Calendar</h1>
-<div class="row">
+{# mb-3: the Filters and Legend cards are h-100, which swallows
+   their margin-bottom — without it this row sits flush on the
+   content card below, with no gap at all. Same fix as the
+   attendance top row. #}
+<div class="row mb-3">
   <div class="col-lg-9 no-print">
     {% call card("Filters", cls="h-100") %}
 {% if can_edit %}
@@ -53,7 +57,10 @@
   </div>
   <div class="col-lg-3">
     {% call card("Calendar Legend", cls="h-100") %}
-<ul>
+{# No bullets: the badge itself is the marker. fs-5 so the
+   legend reads at a glance instead of squinting at small
+   badges in a tall card. #}
+<ul class="list-unstyled d-grid gap-2 mb-0 fs-5">
   {% for event_type, badge in badges.items() %}
   <li><span class="badge {{ badge }}">{{ event_type }}</span></li>
   {% endfor %}

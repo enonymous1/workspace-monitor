@@ -424,6 +424,35 @@ def test_filters_and_legend_share_a_row(client):
     assert html.count('class="card h-100"') == 2
 
 
+def test_schedule_top_row_has_a_gap_and_readable_chips(client):
+    """The Filters/Legend row must not sit flush on the content
+    card: both cards are h-100, which swallows their bottom
+    margin, so the row itself carries mb-3 (same fix as the
+    attendance top row). The day-card grid gap is 1rem, not
+    the 0.5rem that read as touching in dark mode. The filter
+    chips and Clear use the theme's secondary text colour,
+    not the raw outline-secondary grey. The legend has no
+    bullets and reads a size up."""
+    from pathlib import Path
+
+    login(client)
+    html = _html(client, "/schedule?view=week")
+    row_at = html.index('<div class="row mb-3">')
+    content_at = html.index('id="schedule-content"')
+    assert row_at < content_at
+    assert '<ul class="list-unstyled d-grid gap-2 mb-0 fs-5">' in html
+    css = (
+        Path(__file__).resolve().parent.parent / "workspace_monitor" / "static" / "style.css"
+    ).read_text(encoding="utf-8")
+    kanban = css.split(".schedule-kanban {")[1].split("}")[0]
+    assert "gap: 1rem;" in kanban
+    assert (
+        "#schedule-filters .btn-check:not(:checked) + label.btn-outline-secondary:not(:hover)"
+        in css
+    )
+    assert "#schedule-filters a.btn-outline-secondary:not(:hover)" in css
+
+
 def test_invalid_view_falls_back_to_week(client):
     login(client)
     html = _html(client, "/schedule?view=banana")
