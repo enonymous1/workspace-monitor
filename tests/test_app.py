@@ -213,6 +213,36 @@ def test_directory_delete_is_a_confirm_modal(client):
     assert "Not authorized" in response.get_data(as_text=True)
 
 
+def test_directory_add_is_a_modal(client):
+    """Add contact is no longer an inline form card: a + at
+    the right of the contacts card opens one shared modal.
+    The endpoint itself is unchanged."""
+    login(client)
+    html = client.get("/directory").get_data(as_text=True)
+    assert 'id="contact-add-modal"' in html
+    assert 'id="contact-add-form"' in html
+    assert html.count('contact-add"') == 1
+    assert "Organization Directory Management" not in html
+    # The modal's form is the only add form left.
+    assert html.count('action="/directory/add"') == 1
+    for name in ("owner_email", "full_name", "job_title", "email", "phone", "category"):
+        assert f'name="{name}"' in html
+    # The endpoint still works: add a contact, it appears.
+    response = client.post(
+        "/directory/add",
+        data={
+            "owner_email": "admin@example.com",
+            "full_name": "Modal Contact",
+            "email": "modal@example.com",
+        },
+        follow_redirects=True,
+    )
+    assert "Contact saved" in response.get_data(as_text=True)
+    html = client.get("/directory").get_data(as_text=True)
+    assert "Modal Contact" in html
+    assert html.count('contact-delete"') == 18
+
+
 def test_distance_page_get_and_cache(monkeypatch, client):
     from workspace_monitor import services
 

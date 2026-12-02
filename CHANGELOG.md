@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.7.14 — 2026-12-02
+
+### Changed
+
+- **The frozen demo plays the suspend and delete through.**
+  On the Pages site the Suspend confirm now flips the row —
+  Status Active ↔ Suspended, button Suspend ↔ Activate
+  (still the fixed 75px, warning ↔ success) — and the
+  Delete confirm removes the row, each with a note saying
+  it is a demo change and reload restores the seeded data.
+  Nothing is saved: the frozen site is static files, so a
+  refresh brings every row back. The editor modals' submits
+  stay inert, and the live app is unchanged — it already
+  does the real thing server-side. The frozen directory
+  search re-queries rows on each filter, so a removed row
+  stops counting as visible.
+- **Add contact is a modal now, like Add user.** The
+  "Organization Directory Management" card with the inline
+  form is gone; a + sits at the right of the "Personal &
+  Workspace Contacts" card and opens one shared modal with
+  the same fields (Owner email, Full name, Job title,
+  Email, Phone, Category) and the same endpoint, so the
+  owner check still applies. The permission line ("Admins
+  may create contacts for anyone…") moved into the modal.
+  Opening works on the frozen demo; the submit stays inert
+  there, like the users editor modal.
+
 ## 3.7.13 — 2026-12-02
 
 ### Changed

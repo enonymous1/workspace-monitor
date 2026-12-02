@@ -405,10 +405,18 @@ def test_freeze_mileage_filter_and_directory_search(tmp_path, monkeypatch):
     directory = (out_dir / "directory.html").read_text(encoding="utf-8")
     assert "getElementById('directory-search')" in directory
     assert "No contacts match this search." in directory
-    # The delete confirm modal freezes too: opening is
-    # client-side, only the submit is inert.
+    # The delete confirm modal freezes too, and the freeze
+    # simulates its confirm (row removed, demo note) — the
+    # script is present, and the search re-queries rows so
+    # a removed row stops counting as visible.
     assert 'id="contact-delete-modal"' in directory
     assert directory.count('contact-delete"') == 17
+    assert "freeze-demo-note" in directory
+    assert "Re-query, don't reuse the load-time list" in directory
+    # The add form is a modal now, opened by the + at the
+    # right of the contacts card.
+    assert 'id="contact-add-modal"' in directory
+    assert directory.count('contact-add"') == 1
 
 
 def test_freeze_schedule_date_navigates(tmp_path, monkeypatch):
@@ -454,8 +462,10 @@ def test_freeze_schedule_has_no_editor(tmp_path, monkeypatch):
 def test_freeze_users_modal_and_banner(tmp_path, monkeypatch):
     """Unlike the schedule editor, the users modal IS frozen:
     opening and filling it is pure client-side, so it works on
-    the static demo; only the submits are inert, and the banner
-    now says user changes do not submit here."""
+    the static demo; the editor's submits stay inert, and the
+    banner says user changes do not submit here. The status
+    confirm goes further: the freeze simulates it (row and
+    button flip, demo note) instead of doing nothing."""
     repo_root = Path(__file__).resolve().parent.parent
     sys.path.insert(0, str(repo_root / "scripts"))
     import freeze
@@ -468,11 +478,13 @@ def test_freeze_users_modal_and_banner(tmp_path, monkeypatch):
     assert 'user-add"' in html
     assert html.count('user-edit"') == 15
     assert "user changes" in html
-    # The status toggle + confirm modal freeze too: opening is
-    # client-side, only the submit is inert.
+    # The status toggle + confirm modal freeze too, and the
+    # freeze simulates the confirm: the script that flips
+    # the row and the button is present.
     assert 'id="user-status-modal"' in html
     assert html.count('user-status-toggle"') == 15
     assert html.count(">Suspend</button>") == 15
+    assert "freeze-demo-note" in html
 
 
 def test_freeze_home_shows_demo_data(tmp_path, monkeypatch):

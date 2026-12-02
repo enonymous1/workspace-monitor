@@ -142,9 +142,10 @@
 {# Confirm before flipping a user's status: suspending locks
    them out, activating lets them back in. One modal for both
    directions — the script sets the title, text, form action
-   and confirm button from the clicked toggle. Like the editor
-   modal, the open/fill script ships to the freeze; only the
-   submit is inert there. #}
+   and confirm button from the clicked toggle. The open/fill
+   script ships to the freeze, and the freeze simulates the
+   confirm there (row + button flip, demo note); the editor
+   modal's submits stay inert on the freeze. #}
 <div class="modal fade" id="user-status-modal" tabindex="-1" aria-labelledby="user-status-modal-title" aria-hidden="true" data-suspend-url="{{ url_for('users.suspend_user') }}" data-reactivate-url="{{ url_for('users.reactivate_user') }}">
   <div class="modal-dialog">
     <div class="modal-content">

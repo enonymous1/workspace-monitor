@@ -569,7 +569,11 @@ FREEZE_DIRECTORY_SEARCH_SCRIPT = """<script>
   function applySearch() {
     var q = input.value.trim().toLowerCase();
     var visible = 0;
-    rows.forEach(function (row) {
+    // Re-query, don't reuse the load-time list: the delete
+    // demo script can remove a row after load, and a removed
+    // row must not count as visible (it would suppress the
+    // "no contacts match" note for its own name).
+    document.querySelectorAll('table tbody tr').forEach(function (row) {
       var cells = row.querySelectorAll('td');
       var haystack = [0, 1, 2].map(function (i) {
         return cells[i] ? cells[i].textContent : '';
@@ -592,6 +596,112 @@ FREEZE_DIRECTORY_SEARCH_SCRIPT = """<script>
   if (form) form.addEventListener('submit', function (e) {
     e.preventDefault();
     applySearch();
+  });
+})();
+</script>"""
+
+
+# The frozen users page simulates the status toggle in the
+# browser: the confirm has no server to post to, so it flips
+# the row's Status cell and the button itself (Suspend <>
+# Activate, warning <> success, still the fixed 75px) and
+# shows a note saying the change is demo-only. Reload
+# restores the seeded rows — the frozen site is static
+# files, nothing persists. The modal's own open/fill script
+# already ships in the template; this only handles the
+# confirm. The editor modal's submits stay inert: Add/Edit
+# is not simulated.
+FREEZE_USER_STATUS_DEMO_SCRIPT = """<script>
+(function () {
+  var form = document.getElementById('user-status-form');
+  if (!form) return;
+  var modalEl = document.getElementById('user-status-modal');
+  var note = null;
+  function showNote(text) {
+    if (!note) {
+      note = document.createElement('div');
+      note.id = 'freeze-demo-note';
+      note.className = 'alert alert-info alert-dismissible fade show';
+      note.setAttribute('role', 'alert');
+      note.innerHTML = '<span class="freeze-demo-note-text"></span>' +
+        '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>';
+      var table = document.querySelector('table');
+      if (table) table.parentNode.insertBefore(note, table);
+    }
+    note.querySelector('.freeze-demo-note-text').textContent = text;
+  }
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = document.getElementById('user-status-email').value;
+    var btn = null;
+    document.querySelectorAll('.user-status-toggle').forEach(function (b) {
+      if (b.dataset.email === email) btn = b;
+    });
+    if (!btn) return;
+    var suspending = btn.dataset.action === 'suspend';
+    var row = btn.closest('tr');
+    if (row) row.querySelectorAll('td').forEach(function (td) {
+      var t = td.textContent.trim();
+      if (t === 'Active' || t === 'Suspended') {
+        td.textContent = suspending ? 'Suspended' : 'Active';
+      }
+    });
+    btn.dataset.action = suspending ? 'reactivate' : 'suspend';
+    btn.textContent = suspending ? 'Activate' : 'Suspend';
+    btn.classList.remove(suspending ? 'btn-warning' : 'btn-success');
+    btn.classList.add(suspending ? 'btn-success' : 'btn-warning');
+    if (window.bootstrap && modalEl) {
+      bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+    }
+    showNote('Demo change — ' + btn.dataset.fullName + ' is now ' +
+      (suspending ? 'Suspended' : 'Active') +
+      '. Reload the page to restore the seeded demo data.');
+  });
+})();
+</script>"""
+
+
+# The frozen directory page simulates the delete the same
+# way: the confirm removes the row and shows a note saying
+# reload restores it. The modal only opens from a row's
+# Delete button, so the script remembers the last one
+# clicked and removes its row.
+FREEZE_DIRECTORY_DELETE_DEMO_SCRIPT = """<script>
+(function () {
+  var form = document.getElementById('contact-delete-form');
+  if (!form) return;
+  var modalEl = document.getElementById('contact-delete-modal');
+  var note = null;
+  function showNote(text) {
+    if (!note) {
+      note = document.createElement('div');
+      note.id = 'freeze-demo-note';
+      note.className = 'alert alert-info alert-dismissible fade show';
+      note.setAttribute('role', 'alert');
+      note.innerHTML = '<span class="freeze-demo-note-text"></span>' +
+        '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>';
+      var table = document.querySelector('table');
+      if (table) table.parentNode.insertBefore(note, table);
+    }
+    note.querySelector('.freeze-demo-note-text').textContent = text;
+  }
+  var lastBtn = null;
+  document.addEventListener('click', function (event) {
+    var btn = event.target.closest('.contact-delete');
+    if (btn) lastBtn = btn;
+  });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!lastBtn) return;
+    var row = lastBtn.closest('tr');
+    var name = lastBtn.dataset.fullName;
+    if (row) row.remove();
+    lastBtn = null;
+    if (window.bootstrap && modalEl) {
+      bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+    }
+    showNote('Demo change — ' + name +
+      ' was removed from the directory. Reload the page to restore the seeded demo data.');
   });
 })();
 </script>"""
@@ -758,6 +868,17 @@ def rewrite_html(
     # Frozen directory pages search in the browser (see above).
     if 'id="directory-search"' in html:
         html = html.replace("</body>", FREEZE_DIRECTORY_SEARCH_SCRIPT + "</body>", 1)
+    # Frozen users pages simulate the status toggle in the
+    # browser (see above): the confirm flips the row and the
+    # button, with a note saying reload restores the seed.
+    # The marker is the status form's id.
+    if 'id="user-status-form"' in html:
+        html = html.replace("</body>", FREEZE_USER_STATUS_DEMO_SCRIPT + "</body>", 1)
+    # Frozen directory pages simulate the delete the same
+    # way: the confirm removes the row, with a note saying
+    # reload restores it. The marker is the delete form's id.
+    if 'id="contact-delete-form"' in html:
+        html = html.replace("</body>", FREEZE_DIRECTORY_DELETE_DEMO_SCRIPT + "</body>", 1)
     leftover = re.findall(r'(?:href|action|src)="/(?!static)', html)
     if leftover:
         raise RuntimeError(f"Unrewritten internal links remain: {leftover}")
