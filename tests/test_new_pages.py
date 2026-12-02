@@ -147,6 +147,24 @@ def test_users_page_has_modal_not_inline_forms(client):
     assert html.count("btn-outline-primary user-edit") == 15
 
 
+def test_password_fields_have_unmask_toggles(client):
+    """Every password field in the user modal (add password, new
+    password, confirm) carries an eye toggle so a typed password
+    can be checked before submitting."""
+    login(client)
+    html = client.get("/users").get_data(as_text=True)
+    assert html.count('class="btn btn-outline-secondary password-toggle"') == 3
+    assert html.count('<i class="bi bi-eye"></i>') == 3
+    assert "closest('.password-toggle')" in html
+    assert "bi-eye-slash" in html
+    for field_id in (
+        "user-editor-password",
+        "user-reset-password",
+        "user-reset-confirm",
+    ):
+        assert f'id="{field_id}"' in html
+
+
 def test_last_login_is_friendly_local_time(client):
     """Stored UTC ISO -> 'Nov 30, 2026, 9:22 AM EST'; never
     signed in -> 'Never'; garbage passes through."""

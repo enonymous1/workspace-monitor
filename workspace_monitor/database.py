@@ -318,16 +318,22 @@ def seed_demo_data(db_path=None) -> int:
         )
 
         # Deterministic attendance: user i, day d -> location (i + d) % len.
+        # Days are LOCAL dates: the seed's `now` above is UTC, and
+        # between 19:00 and midnight EST the UTC date is already
+        # tomorrow — seeding attendance off it put "today's" rows
+        # on tomorrow, which the day-grouping tests (and the
+        # schedule seed, which uses date.today()) do not expect.
+        today = date.today()
         attendance = []
         for i, (email, *_rest) in enumerate(DEMO_USERS):
             for d in range(5):
                 loc_name, lat, lon = VA_LOCATIONS[(i + d) % len(VA_LOCATIONS)]
-                day = now - timedelta(days=d)
+                day = today - timedelta(days=d)
                 attendance.append(
                     (
                         email,
-                        datetime.combine(day.date(), time(9, 0)).strftime("%Y-%m-%d %H:%M:%S"),
-                        datetime.combine(day.date(), time(17, 0)).strftime("%Y-%m-%d %H:%M:%S"),
+                        datetime.combine(day, time(9, 0)).strftime("%Y-%m-%d %H:%M:%S"),
+                        datetime.combine(day, time(17, 0)).strftime("%Y-%m-%d %H:%M:%S"),
                         lat,
                         lon,
                         loc_name,
@@ -341,8 +347,9 @@ def seed_demo_data(db_path=None) -> int:
 
         # Schedule: weekday shifts for the first four users, plus a
         # meeting every third day and a fortnightly weekend on-call.
+        # (`today` is the local date defined above, by the
+        # attendance seed — the two seeds share it.)
         schedule = []
-        today = date.today()
         for email in [u[0] for u in DEMO_USERS[:4]]:
             for offset in range(-7, 21):
                 target = today + timedelta(days=offset)

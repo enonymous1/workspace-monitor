@@ -248,6 +248,32 @@ def test_day_label_format():
     assert _day_label("2026-11-05") == "Thursday, November 5, 2026"
 
 
+def test_seed_attendance_days_end_on_local_today(client):
+    """The seed's attendance days end on the LOCAL today.
+
+    The seed used to derive them from a UTC datetime, so
+    between 19:00 and midnight EST its "today" was already
+    tomorrow and the day-grouping tests failed (caught
+    2026-12-01, when the UTC date had rolled to Dec 2 while
+    the local date was still Dec 1)."""
+    import sqlite3
+    from datetime import date
+
+    db_path = client.application.config["WM_DB_PATH"]
+    conn = sqlite3.connect(db_path)
+    try:
+        latest = conn.execute(
+            "SELECT MAX(substr(clock_in_time, 1, 10)) FROM attendance"
+        ).fetchone()[0]
+        days = conn.execute(
+            "SELECT COUNT(DISTINCT substr(clock_in_time, 1, 10)) FROM attendance"
+        ).fetchone()[0]
+    finally:
+        conn.close()
+    assert latest == date.today().isoformat()
+    assert days == 5
+
+
 def test_records_grouped_by_day_with_totals(client):
     """Chronological sorts group the page's rows under one
     header per day: weekday, date, and the day's total under

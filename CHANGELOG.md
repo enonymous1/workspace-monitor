@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.7.10 — 2026-12-01
+
+### Changed
+
+- **Password fields have an eye toggle.** The Add password
+  field and the Reset section's New + Confirm fields each
+  carry a show/hide button (eye / eye-slash) so a typed
+  password can be checked before submitting. Each field
+  toggles on its own. Reopening the modal re-masks and
+  clears the passwords — one left unmasked never stays
+  visible, and the reset form no longer keeps a typed
+  password from a previous open.
+
 ## 3.7.9 — 2026-12-01
 
 ### Changed
