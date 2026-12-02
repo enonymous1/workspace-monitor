@@ -183,6 +183,36 @@ def test_directory_search_and_permissions(client):
     assert "Contact saved" in response.get_data(as_text=True)
 
 
+def test_directory_delete_is_a_confirm_modal(client):
+    """Delete is no longer a direct submit: each row has a
+    button that opens one shared confirm modal, which posts
+    to that contact's delete URL. The endpoint itself is
+    unchanged, including the owner check."""
+    import re
+
+    login(client)
+    html = client.get("/directory").get_data(as_text=True)
+    assert 'id="contact-delete-modal"' in html
+    assert 'id="contact-delete-form"' in html
+    assert html.count('contact-delete"') == 17
+    assert html.count(">Delete</button>") == 17
+    # No per-row delete forms remain, and the modal form
+    # carries no action of its own — the script sets it.
+    assert 'action="/directory/delete/' not in html
+    # The endpoint still works: delete the first contact.
+    delete_url = re.search(r'data-delete-url="([^"]+)"', html).group(1)
+    response = client.post(delete_url, follow_redirects=True)
+    assert "Contact deleted." in response.get_data(as_text=True)
+    html = client.get("/directory").get_data(as_text=True)
+    assert html.count('contact-delete"') == 16
+    # A Standard user cannot delete a seeded contact: every
+    # seed row is owned by "universal", not by them.
+    other_url = re.search(r'data-delete-url="([^"]+)"', html).group(1)
+    login(client, "user@example.com")
+    response = client.post(other_url, follow_redirects=True)
+    assert "Not authorized" in response.get_data(as_text=True)
+
+
 def test_distance_page_get_and_cache(monkeypatch, client):
     from workspace_monitor import services
 

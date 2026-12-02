@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.7.13 — 2026-12-02
+
+### Changed
+
+- **Deleting a contact asks first.** Each Directory row has
+  a Delete button that opens a confirm modal naming the
+  person ("Delete Amanda Scott (amanda.s@example.com)?
+  This cannot be undone.") instead of submitting
+  straight away. Cancel leaves the contact listed; the
+  confirm posts to the same delete endpoint as before,
+  so the owner check still applies. Same pattern as the
+  Users status modal, including opening on the frozen
+  demo with only the submit inert. No fixed width was
+  needed here: the label never changes, so there is
+  nothing to keep steady.
+
 ## 3.7.12 — 2026-12-02
 
 ### Changed

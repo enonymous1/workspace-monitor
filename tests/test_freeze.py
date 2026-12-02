@@ -405,6 +405,10 @@ def test_freeze_mileage_filter_and_directory_search(tmp_path, monkeypatch):
     directory = (out_dir / "directory.html").read_text(encoding="utf-8")
     assert "getElementById('directory-search')" in directory
     assert "No contacts match this search." in directory
+    # The delete confirm modal freezes too: opening is
+    # client-side, only the submit is inert.
+    assert 'id="contact-delete-modal"' in directory
+    assert directory.count('contact-delete"') == 17
 
 
 def test_freeze_schedule_date_navigates(tmp_path, monkeypatch):

@@ -21,10 +21,9 @@
     <tr>
       <td>{{ row.full_name }}</td><td>{{ row.job_title }}</td><td>{{ row.email }}</td><td>{{ row.phone }}</td><td>{{ row.category }}</td><td>{{ row.owner_email }}</td>
       <td>
-        <form method="post" action="{{ url_for('directory.delete_contact', contact_id=row.id) }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-          <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
-        </form>
+        {# No direct submit: opens the confirm modal below,
+           which posts to this contact's delete URL. #}
+        <button type="button" class="btn btn-sm btn-outline-danger contact-delete" data-delete-url="{{ url_for('directory.delete_contact', contact_id=row.id) }}" data-full-name="{{ row.full_name }}" data-email="{{ row.email }}">Delete</button>
       </td>
     </tr>
   {% endfor %}
@@ -45,4 +44,52 @@
   <button type="submit" class="btn btn-primary">Save contact</button>
 </form>
     {% endcall %}
+
+{# Confirm before deleting a contact: there is no undo. One
+   modal for every row — the script sets the form action from
+   the clicked button's delete URL. The form carries no action
+   of its own: the only path to it is through the modal, which
+   only opens via the script that sets the action. Like the
+   users modals, the open/fill script ships to the freeze;
+   only the submit is inert there. #}
+<div class="modal fade" id="contact-delete-modal" tabindex="-1" aria-labelledby="contact-delete-modal-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="contact-delete-modal-title">Delete contact</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p id="contact-delete-modal-text"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <form id="contact-delete-form" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn btn-danger">Delete contact</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var modalEl = document.getElementById('contact-delete-modal');
+  var deleteModal = null;
+  function getModal() {
+    // Lazy: the Bootstrap bundle loads at the end of the body,
+    // after this script, so the constructor would throw here.
+    if (!deleteModal) deleteModal = new bootstrap.Modal(modalEl);
+    return deleteModal;
+  }
+  document.addEventListener('click', function (event) {
+    var btn = event.target.closest('.contact-delete');
+    if (!btn) return;
+    document.getElementById('contact-delete-modal-text').textContent =
+      'Delete ' + btn.dataset.fullName + ' (' + btn.dataset.email + ')? This cannot be undone.';
+    document.getElementById('contact-delete-form').action = btn.dataset.deleteUrl;
+    getModal().show();
+  });
+})();
+</script>
 {% endblock %}
