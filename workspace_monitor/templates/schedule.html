@@ -39,7 +39,7 @@
   {# Toggle chips, not a multi-select: click each person to add
      or remove them and the schedule refreshes. Bootstrap's
      btn-check pattern — the checked chip fills in, and the
-     dot is the user's colour. #}
+     dot is the user's color. #}
   <div class="mb-2">Filter users</div>
   <div class="d-flex flex-wrap gap-2 mb-2">
     {% for u in all_users %}
@@ -132,7 +132,7 @@
     <div class="card-header py-2{% if can_edit %} d-flex justify-content-between align-items-center{% endif %}"><strong>{{ day.date.strftime('%a %Y-%m-%d') }}</strong>{% if can_edit %}<!-- LIVE-ONLY-START --><button type="button" class="btn btn-sm btn-outline-secondary event-add" data-date="{{ day.date.isoformat() }}" aria-label="Add event on {{ day.date.isoformat() }}">+</button><!-- LIVE-ONLY-END -->{% endif %}</div>
     <div class="card-body p-2">
       {% for event in day.events %}
-        {# The pill's colour is the type (same as the month badges)
+        {# The pill's color is the type (same as the month badges)
            — the legend text (Work / Meeting / On-Call) is dropped
            and the pill text is the shift itself. The time range
            stays on the line below; the full range is the tooltip. #}

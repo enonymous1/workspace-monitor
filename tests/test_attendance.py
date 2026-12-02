@@ -1,6 +1,6 @@
 """Attendance page: grouped clock-in/out buttons, filterable /
 sortable / searchable records with page size + load more, and
-per-user coloured map pins."""
+per-user colored map pins."""
 
 from __future__ import annotations
 
@@ -388,7 +388,7 @@ def test_user_filter_is_privileged_only(client):
     assert "user@example.com" in _tbody(html)
 
 
-def test_map_pins_coloured_per_user(client):
+def test_map_pins_colored_per_user(client):
     from workspace_monitor.database import DEMO_USERS
     from workspace_monitor.routes.attendance import build_user_colors
 
@@ -399,17 +399,17 @@ def test_map_pins_coloured_per_user(client):
     # "You are here" dot from the locate button, not a pin.
     assert html.count("L.circleMarker") == 1
     assert "L.circleMarker([lat, lon]" in html
-    colours = set(re.findall(r'pinIcon\("(#[0-9a-f]{6})"\)', html))
-    assert len(colours) > 1, "every pin has the same colour"
+    colors = set(re.findall(r'pinIcon\("(#[0-9a-f]{6})"\)', html))
+    assert len(colors) > 1, "every pin has the same color"
     # Deterministic by roster order: every demo user gets a
-    # different colour, and the admin's and Jane's differ.
+    # different color, and the admin's and Jane's differ.
     expected = build_user_colors([email for email, *_ in DEMO_USERS])
     assert len(set(expected.values())) == len(DEMO_USERS)
     assert expected["admin@example.com"] in html
     assert expected["jane.doe@example.com"] in html
     assert expected["admin@example.com"] != expected["jane.doe@example.com"]
-    # Legend names the users; table dots match the pin colours.
-    assert "Each user has one pin colour." in html
+    # Legend names the users; table dots match the pin colors.
+    assert "Each user has one pin color." in html
     assert "Jane Doe (jane.doe@example.com)" in html
     assert 'class="user-dot"' in html
 
@@ -487,10 +487,10 @@ def test_map_legend_is_a_modal_not_a_card_footer(client):
     # records" would wrongly include it.)
     modal = html[html.index('id="map-key-modal"') :]
     assert "Jane Doe (jane.doe@example.com)" in modal
-    assert "Each user has one pin colour." in modal
+    assert "Each user has one pin color." in modal
     map_card = html[html.index("Clock-in map") : html.index('id="map-key-modal"')]
     assert "Jane Doe (jane.doe@example.com)" not in map_card
-    assert "Each user has one pin colour." not in map_card
+    assert "Each user has one pin color." not in map_card
 
 
 def test_map_has_locate_button(client):

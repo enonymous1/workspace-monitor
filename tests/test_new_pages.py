@@ -87,7 +87,7 @@ def test_users_create_suspend_reactivate_and_reset(client):
 
 
 def test_user_color_saves_without_an_action_button(client):
-    """The colour picker auto-submits on change now, so the
+    """The color picker auto-submits on change now, so the
     set-color endpoint must save when no action=save button
     was pressed (its default), and Reset still clears it."""
     import sqlite3
@@ -98,7 +98,7 @@ def test_user_color_saves_without_an_action_button(client):
         data={"email": "jane.doe@example.com", "color": "#123456"},
         follow_redirects=True,
     )
-    assert "Colour set for jane.doe@example.com" in response.get_data(as_text=True)
+    assert "Color set for jane.doe@example.com" in response.get_data(as_text=True)
     db_path = client.application.config["WM_DB_PATH"]
     conn = sqlite3.connect(db_path)
     try:
@@ -113,7 +113,7 @@ def test_user_color_saves_without_an_action_button(client):
         data={"email": "jane.doe@example.com", "action": "reset"},
         follow_redirects=True,
     )
-    assert "Colour reset for jane.doe@example.com" in response.get_data(as_text=True)
+    assert "Color reset for jane.doe@example.com" in response.get_data(as_text=True)
 
 
 def test_admin_cannot_suspend_self(client):
@@ -139,7 +139,7 @@ def test_users_page_has_modal_not_inline_forms(client):
     assert "Reset a user's password" not in html
     assert 'id="user-reset-collapse"' in html
     assert 'id="user-editor-password-wrap"' in html
-    # No per-row colour Save button: picking a colour submits
+    # No per-row color Save button: picking a color submits
     # at once, and Edit reads as an action, not a disabled
     # grey button.
     assert 'value="save"' not in html

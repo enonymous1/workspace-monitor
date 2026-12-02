@@ -15,8 +15,8 @@ page size of 10/20/50/100 with a server-side "load more"
 that grows the offset. When sorted by time the rows are
 grouped under one header per day (weekday, date, and the
 day's total under the current filters); user/location sorts
-stay flat. Map pins are colour-coded per user:
-each roster email gets one palette colour by roster order,
+stay flat. Map pins are color-coded per user:
+each roster email gets one palette color by roster order,
 so the same user always gets the same pin, table dot and
 legend entry.
 """
@@ -51,7 +51,7 @@ DEFAULT_PAGE_SIZE = 20
 MAX_MARKERS = 200
 
 # build_user_colors is imported from user_colors (shared with
-# the schedule page, so one user keeps one colour everywhere),
+# the schedule page, so one user keeps one color everywhere),
 # not defined here.
 
 SORTS = {
@@ -166,8 +166,8 @@ def attendance():
             if privileged
             else []
         )
-        # Colours come from the full roster order, so a user's pin
-        # colour is stable across filters and page loads; a stored
+        # Colors come from the full roster order, so a user's pin
+        # color is stable across filters and page loads; a stored
         # users.color overrides the palette for that user only.
         # The list itself is never shown to Standard users — their
         # legend and markers only ever contain their own rows.

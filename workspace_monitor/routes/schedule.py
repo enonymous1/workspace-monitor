@@ -116,7 +116,7 @@ def _view_range(view: str, anchor: date):
 
 
 def _fetch_events(conn, user, range_start, range_end, selected_users, start_filter, end_filter):
-    """The events in a range, with display name and colour.
+    """The events in a range, with display name and color.
 
     Shared by the page and the .ics export, so the export is
     exactly what the page shows. Standard users always see only
@@ -151,17 +151,17 @@ def _fetch_events(conn, user, range_start, range_end, selected_users, start_filt
         " ORDER BY s.start_time ASC LIMIT 500",
         params,
     ).fetchall()
-    # Colours come from the full roster order, so a user's
-    # schedule colour matches their attendance map pin; a stored
+    # Colors come from the full roster order, so a user's
+    # schedule color matches their attendance map pin; a stored
     # users.color overrides the palette for that user only.
     # The roster list itself is never rendered for Standard
-    # users — only their own events' colours are.
+    # users — only their own events' colors are.
     roster = conn.execute("SELECT email, color FROM users").fetchall()
     user_colors = build_user_colors([row[0] for row in roster], {row[0]: row[1] for row in roster})
     events = [dict(r) for r in rows]
     for event in events:
         # The name is the event's identity: full name, bold, with
-        # the user's colour dot. The email wrapped mid-word in the
+        # the user's color dot. The email wrapped mid-word in the
         # narrow day-cards and said nothing at a glance.
         event["display_name"] = event.get("full_name") or event["user_email"]
         event["color"] = user_colors[event["user_email"]]

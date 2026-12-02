@@ -618,6 +618,10 @@ FREEZE_USER_STATUS_DEMO_SCRIPT = """<script>
   var modalEl = document.getElementById('user-status-modal');
   var note = null;
   function showNote(text) {
+    // Look up by id first: the color demo script shares this
+    // page and its own note helper, so a note created by one
+    // must be reused by the other, not duplicated.
+    note = document.getElementById('freeze-demo-note');
     if (!note) {
       note = document.createElement('div');
       note.id = 'freeze-demo-note';
@@ -661,6 +665,50 @@ FREEZE_USER_STATUS_DEMO_SCRIPT = """<script>
 </script>"""
 
 
+# The frozen users page simulates the color picker too:
+# the picker is a live input, so picking a color changes
+# its displayed value while the dot beside it stays at the
+# old color. This syncs the dot as the picker moves, and
+# the change event shows the same demo note as the status
+# toggle (reload restores the seed). The live app needs
+# none of this: picking submits the form and the reload
+# renders dot and picker from the stored color.
+FREEZE_USER_COLOR_DEMO_SCRIPT = """<script>
+(function () {
+  var note = null;
+  function showNote(text) {
+    note = document.getElementById('freeze-demo-note');
+    if (!note) {
+      note = document.createElement('div');
+      note.id = 'freeze-demo-note';
+      note.className = 'alert alert-info alert-dismissible fade show';
+      note.setAttribute('role', 'alert');
+      note.innerHTML = '<span class="freeze-demo-note-text"></span>' +
+        '<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>';
+      var table = document.querySelector('table');
+      if (table) table.parentNode.insertBefore(note, table);
+    }
+    note.querySelector('.freeze-demo-note-text').textContent = text;
+  }
+  function syncDot(input) {
+    var form = input.closest('form');
+    var dot = form ? form.querySelector('.user-dot') : null;
+    if (dot) dot.style.backgroundColor = input.value;
+  }
+  document.querySelectorAll('input[type="color"]').forEach(function (input) {
+    input.addEventListener('input', function () { syncDot(input); });
+    input.addEventListener('change', function () {
+      syncDot(input);
+      var row = input.closest('tr');
+      var name = row ? row.querySelector('td').textContent.trim() : 'The user';
+      showNote('Demo change — ' + name + "'s color is now " + input.value.toUpperCase() +
+        '. Reload the page to restore the seeded demo data.');
+    });
+  });
+})();
+</script>"""
+
+
 # The frozen directory page simulates the delete the same
 # way: the confirm removes the row and shows a note saying
 # reload restores it. The modal only opens from a row's
@@ -673,6 +721,9 @@ FREEZE_DIRECTORY_DELETE_DEMO_SCRIPT = """<script>
   var modalEl = document.getElementById('contact-delete-modal');
   var note = null;
   function showNote(text) {
+    // Look up by id first, like the users-page scripts: a
+    // note created by one demo script is reused, not duplicated.
+    note = document.getElementById('freeze-demo-note');
     if (!note) {
       note = document.createElement('div');
       note.id = 'freeze-demo-note';
@@ -874,6 +925,7 @@ def rewrite_html(
     # The marker is the status form's id.
     if 'id="user-status-form"' in html:
         html = html.replace("</body>", FREEZE_USER_STATUS_DEMO_SCRIPT + "</body>", 1)
+        html = html.replace("</body>", FREEZE_USER_COLOR_DEMO_SCRIPT + "</body>", 1)
     # Frozen directory pages simulate the delete the same
     # way: the confirm removes the row, with a note saying
     # reload restores it. The marker is the delete form's id.

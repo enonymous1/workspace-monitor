@@ -10,9 +10,9 @@
     {% endcall %}
     {% set add_user_btn %}<button type="button" class="btn btn-sm btn-outline-secondary user-add" aria-label="Add user"><i class="bi bi-plus-lg"></i></button>{% endset %}
     {% call card("All users", header_actions_html=add_user_btn) %}
-<p>Each user has a colour, used for their map pin, schedule dot, and filter chip. It defaults to the roster palette; pick another here when two colours are hard to tell apart, or reset it back to the palette colour. Add a user with the + at the right; edit one with the Edit button beside Suspend.</p>
+<p>Each user has a color, used for their map pin, schedule dot, and filter chip. It defaults to the roster palette; pick another here when two colors are hard to tell apart, or reset it back to the palette color. Add a user with the + at the right; edit one with the Edit button beside Suspend.</p>
 <table class="table table-striped table-hover">
-  <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Title</th><th>Role</th><th>Status</th><th>Last login</th><th>Colour</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Title</th><th>Role</th><th>Status</th><th>Last login</th><th>Color</th><th></th></tr></thead>
   <tbody>
   {% for row in rows %}
     <tr>
@@ -23,12 +23,14 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="email" value="{{ row.email }}">
           <span class="user-dot" style="background-color: {{ user_colors[row.email] }};"></span>
-          {# No Save button: picking a colour submits at once,
+          {# No Save button: picking a color submits at once,
              like the filter dropdowns and the View-as select.
              The freeze strips this onchange (a programmatic
              submit would bypass its onsubmit guard), so the
-             frozen picker stays inert, like every frozen form. #}
-          <input type="color" name="color" value="{{ user_colors[row.email] }}" onchange="this.form.submit()" aria-label="Colour for {{ row.full_name }}">
+             frozen picker never submits — a freeze script
+             syncs the dot beside it instead (see
+             scripts/freeze.py). #}
+          <input type="color" name="color" value="{{ user_colors[row.email] }}" onchange="this.form.submit()" aria-label="Color for {{ row.full_name }}">
           {% if row.color %}<button type="submit" name="action" value="reset" class="btn btn-sm btn-outline-secondary">Reset</button>{% endif %}
         </form>
       </td>

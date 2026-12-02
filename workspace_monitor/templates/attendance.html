@@ -164,7 +164,7 @@
     }
   });
   map.addControl(new LocateControl());
-  // Real map pins, not dots: a pin-shaped SVG coloured per user,
+  // Real map pins, not dots: a pin-shaped SVG colored per user,
   // served as a data URI so the freeze stays self-contained.
   function pinIcon(color) {
     var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 36"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 24 12 24s12-15 12-24C24 5.4 18.6 0 12 0z" fill="' + color + '"/><circle cx="12" cy="12" r="5" fill="#fff"/></svg>';
@@ -197,7 +197,7 @@
           <li><span class="user-dot" style="background-color: {{ item.color }};"></span>{{ item.name }} ({{ item.email }})</li>
           {% endfor %}
         </ul>
-        <p class="text-muted mt-2 mb-0">Each user has one pin colour. Up to 200 most recent pins shown.</p>
+        <p class="text-muted mt-2 mb-0">Each user has one pin color. Up to 200 most recent pins shown.</p>
       </div>
     </div>
   </div>

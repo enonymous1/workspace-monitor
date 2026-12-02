@@ -1,4 +1,4 @@
-"""User colours: assignable from the Users tab, used on the
+"""User colors: assignable from the Users tab, used on the
 schedule and the attendance map."""
 
 from tests.conftest import login
@@ -18,18 +18,18 @@ def _colors(client):
     return build_user_colors([r[0] for r in rows], {r[0]: r[1] for r in rows})
 
 
-def test_users_page_shows_colour_column(client):
+def test_users_page_shows_color_column(client):
     login(client)
     html = client.get("/users").get_data(as_text=True)
-    assert "<th>Colour</th>" in html
+    assert "<th>Color</th>" in html
     assert 'type="color"' in html
     assert 'name="color"' in html
-    # The default palette colour is the picker's value.
+    # The default palette color is the picker's value.
     colors = _colors(client)
     assert f'value="{colors["jane.doe@example.com"]}"' in html
 
 
-def test_admin_can_set_a_user_colour(client):
+def test_admin_can_set_a_user_color(client):
     login(client)
     response = client.post(
         "/users/set-color",
@@ -37,18 +37,25 @@ def test_admin_can_set_a_user_colour(client):
         follow_redirects=True,
     )
     assert response.status_code == 200
-    assert "Colour set for jane.doe@example.com." in response.get_data(as_text=True)
+    assert "Color set for jane.doe@example.com." in response.get_data(as_text=True)
     assert _colors(client)["jane.doe@example.com"] == "#123456"
-    # The stored colour shows on the schedule and the map page.
+    # The dot beside the picker shows the same color as the
+    # picker itself: on the frozen demo the picker is a live
+    # input, so the two can drift apart unless the freeze
+    # script syncs them — a fresh render must agree.
+    users = client.get("/users").get_data(as_text=True)
+    assert '<span class="user-dot" style="background-color: #123456;">' in users
+    assert 'value="#123456"' in users
+    # The stored color shows on the schedule and the map page.
     schedule = client.get("/schedule").get_data(as_text=True)
     assert "#123456" in schedule
     attendance = client.get("/attendance").get_data(as_text=True)
     assert "#123456" in attendance
-    # Everyone else keeps their palette colour.
+    # Everyone else keeps their palette color.
     assert _colors(client)["john.smith@example.com"] != "#123456"
 
 
-def test_invalid_colour_is_refused_and_not_stored(client):
+def test_invalid_color_is_refused_and_not_stored(client):
     login(client)
     before = _colors(client)["jane.doe@example.com"]
     response = client.post(
@@ -56,7 +63,7 @@ def test_invalid_colour_is_refused_and_not_stored(client):
         data={"email": "jane.doe@example.com", "color": "red", "action": "save"},
         follow_redirects=True,
     )
-    assert "Colour must be a #rrggbb hex colour." in response.get_data(as_text=True)
+    assert "Color must be a #rrggbb hex color." in response.get_data(as_text=True)
     assert _colors(client)["jane.doe@example.com"] == before
     response = client.post(
         "/users/set-color",
@@ -66,7 +73,7 @@ def test_invalid_colour_is_refused_and_not_stored(client):
     assert _colors(client)["jane.doe@example.com"] == before
 
 
-def test_reset_restores_the_palette_colour(client):
+def test_reset_restores_the_palette_color(client):
     login(client)
     client.post(
         "/users/set-color",
@@ -79,7 +86,7 @@ def test_reset_restores_the_palette_colour(client):
         data={"email": "jane.doe@example.com", "action": "reset"},
         follow_redirects=True,
     )
-    assert "Colour reset for jane.doe@example.com" in response.get_data(as_text=True)
+    assert "Color reset for jane.doe@example.com" in response.get_data(as_text=True)
     assert _colors(client)["jane.doe@example.com"] != "#123456"
 
 

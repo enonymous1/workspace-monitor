@@ -1,5 +1,29 @@
 # Changelog
 
+## 3.7.16 — 2026-12-02
+
+### Changed
+
+- **The color dot follows the picker on the frozen demo.**
+  The picker is a live input, so picking a color changed
+  its displayed value while the dot beside it stayed at
+  the old color (blue dot, red picker). A freeze script
+  syncs the dot as the picker moves, and shows the same
+  demo note as the status toggle when the pick commits
+  ("Demo change — Amanda Scott's color is now #FF0000.
+  Reload the page to restore the seeded demo data."). The
+  live app needs none of this: picking submits the form
+  and the reload renders dot and picker from the stored
+  color — a test now pins that a fresh render agrees. The
+  two note helpers share one note element, looked up by
+  id, so suspending a user and then picking a color never
+  stacks two notes.
+- **"Colour" is "Color" now.** American spelling across
+  the user-facing strings (column header, intro text,
+  aria-labels, flash messages, map key) and the code
+  comments and docs around them. CHANGELOG history entries
+  keep their original wording.
+
 ## 3.7.15 — 2026-12-02
 
 ### Security

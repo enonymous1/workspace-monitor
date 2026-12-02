@@ -248,9 +248,9 @@ def test_list_is_flat_and_chronological(client):
 
 def test_events_show_person_name_not_bare_email(client):
     """The person is the event's identity: full name, bold, with
-    their map-pin colour dot. The email wrapped mid-word in the
+    their map-pin color dot. The email wrapped mid-word in the
     narrow day-cards and said nothing at a glance; type is
-    already carried by the badge colour, so it stays as-is."""
+    already carried by the badge color, so it stays as-is."""
     from workspace_monitor.database import DEMO_USERS
     from workspace_monitor.user_colors import build_user_colors
 
@@ -260,7 +260,7 @@ def test_events_show_person_name_not_bare_email(client):
         html = _html(client, f"/schedule?view={view}")
         assert "Jane Doe" in html
         assert "John Smith" in html
-    # The name is bold and the dot carries the user's colour in
+    # The name is bold and the dot carries the user's color in
     # the kanban and list views. Month badges show the name as
     # plain text inside the badge — no dot there, the name
     # already identifies the person.
@@ -294,13 +294,13 @@ def test_events_show_person_name_not_bare_email(client):
     lst = _html(client, "/schedule?view=list")
     assert ">Jane Doe</strong><br>" in lst
     assert "jane.doe@example.com" in lst
-    # The same user keeps the same colour on the schedule and
+    # The same user keeps the same color on the schedule and
     # on the attendance map.
     assert expected["admin@example.com"] != expected["jane.doe@example.com"]
 
 
 def test_kanban_pill_text_is_the_shift_not_the_type(client):
-    """The pill's colour is the type (same as the month badges):
+    """The pill's color is the type (same as the month badges):
     the legend words Work / Meeting / On-Call are dropped from
     the kanban pills and the pill text is the shift itself.
     The time range stays on the line below the pill."""
@@ -336,7 +336,7 @@ def test_kanban_pill_text_is_the_shift_not_the_type(client):
         assert shift in badges
     for legend_word in ("Work", "Meeting", "On-Call", "Out of Office"):
         assert badges.count(legend_word) == 1, legend_word
-    # The pills carry the type colour: blue shift, green sync,
+    # The pills carry the type color: blue shift, green sync,
     # amber weekend support.
     assert re.search(
         r'<span class="badge bg-primary d-block text-start text-wrap mt-1"[^>]*>Regular Shift</span>',
@@ -355,7 +355,7 @@ def test_kanban_pill_text_is_the_shift_not_the_type(client):
     assert blocks
     assert any("09:00–17:00" in block for block in blocks)
     assert any("11:00–12:00" in block for block in blocks)
-    # The legend card still explains the colours.
+    # The legend card still explains the colors.
     assert "Calendar Legend" in week
 
 
@@ -430,7 +430,7 @@ def test_schedule_top_row_has_a_gap_and_readable_chips(client):
     margin, so the row itself carries mb-3 (same fix as the
     attendance top row). The day-card grid gap is 1rem, not
     the 0.5rem that read as touching in dark mode. The filter
-    chips and Clear use the theme's secondary text colour,
+    chips and Clear use the theme's secondary text color,
     not the raw outline-secondary grey. The legend has no
     bullets and reads a size up."""
     from pathlib import Path
@@ -515,7 +515,7 @@ def test_filter_is_toggle_chips_not_a_multiselect(client):
     assert html.count('type="checkbox" class="btn-check"') == 15
     assert 'name="user_emails" value="jane.doe@example.com"' in html
     assert "Jane Doe</label>" in html
-    # The chip carries the user's colour dot.
+    # The chip carries the user's color dot.
     from workspace_monitor.database import DEMO_USERS
     from workspace_monitor.user_colors import build_user_colors
 

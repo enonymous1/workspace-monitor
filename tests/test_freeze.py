@@ -485,6 +485,11 @@ def test_freeze_users_modal_and_banner(tmp_path, monkeypatch):
     assert html.count('user-status-toggle"') == 15
     assert html.count(">Suspend</button>") == 15
     assert "freeze-demo-note" in html
+    # The color picker is a live input, so its displayed
+    # value can drift from the dot beside it — the freeze
+    # script syncs the dot as the picker moves.
+    assert "syncDot" in html
+    assert "Color for Jane Doe" in html
 
 
 def test_freeze_home_shows_demo_data(tmp_path, monkeypatch):

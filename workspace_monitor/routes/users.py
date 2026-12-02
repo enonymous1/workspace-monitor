@@ -141,10 +141,10 @@ def update_user():
 @login_required
 @admin_required
 def set_color():
-    """Assign or clear a user's colour. The stored colour
+    """Assign or clear a user's color. The stored color
     overrides the palette on the schedule and the attendance
     map for that user only; clearing it restores the palette
-    colour. An invalid value is refused, never stored."""
+    color. An invalid value is refused, never stored."""
     email = request.form.get("email", "").strip()
     action = request.form.get("action", "save")
     color = request.form.get("color", "").strip()
@@ -157,16 +157,16 @@ def set_color():
         if action == "reset":
             conn.execute("UPDATE users SET color = NULL WHERE email = ?", (email,))
             conn.commit()
-            flash(f"Colour reset for {email} (palette default).", "success")
+            flash(f"Color reset for {email} (palette default).", "success")
             return redirect(url_for("users.users"))
         if not is_valid_color(color):
-            flash("Colour must be a #rrggbb hex colour.", "error")
+            flash("Color must be a #rrggbb hex color.", "error")
             return redirect(url_for("users.users"))
         conn.execute("UPDATE users SET color = ? WHERE email = ?", (color.lower(), email))
         conn.commit()
     finally:
         conn.close()
-    flash(f"Colour set for {email}.", "success")
+    flash(f"Color set for {email}.", "success")
     return redirect(url_for("users.users"))
 
 

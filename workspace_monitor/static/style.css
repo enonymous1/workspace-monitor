@@ -5,7 +5,7 @@
    Attendance/Distance still use their CDN, as before.
    Theme: Bootstrap's data-bs-theme on <html>, set before the
    stylesheets load from localStorage key wm-theme (unchanged from
-   v3.0.1) or prefers-color-scheme. No hardcoded page colours here;
+   v3.0.1) or prefers-color-scheme. No hardcoded page colors here;
    Bootstrap/AdminLTE variables follow data-bs-theme. */
 
 /* Templates wrap inputs in <label>Text <input></label>; keep that
@@ -96,7 +96,7 @@ main h1 {
 }
 /* Filter chips: an unchecked outline-secondary label uses
    Bootstrap's raw secondary grey, which is unreadable on a
-   dark card — use the theme's secondary text colour instead.
+   dark card — use the theme's secondary text color instead.
    Checked chips keep their filled state, and hover keeps
    Bootstrap's white-on-grey, so both are excluded. The Clear
    link gets the same treatment. */
@@ -126,7 +126,7 @@ main h1 {
    from the next. The selector is specific enough to beat
    the table-striped rule, which would otherwise paint the
    header row — the first row of each day's tbody — with
-   the stripe colour; style.css loads after Bootstrap, so
+   the stripe color; style.css loads after Bootstrap, so
    the tie breaks our way. */
 .table tbody tr.day-group-header th {
   background-color: var(--bs-tertiary-bg);
@@ -215,7 +215,7 @@ main h1 {
   opacity: 0.55;
 }
 
-/* Per-user colour dot: same colour as the user's map pin
+/* Per-user color dot: same color as the user's map pin
    (attendance table and map legend). */
 .user-dot {
   display: inline-block;
@@ -238,7 +238,7 @@ main h1 {
 /* Printing the schedule: hide the app chrome and the filters,
    print black on white. Dark-mode light text would vanish on
    paper when backgrounds are not printed, and badge pills
-   (white text on a colour) would too, so everything prints as
+   (white text on a color) would too, so everything prints as
    black text on transparent. Day-cards and month rows must not
    split across pages. */
 @media print {
