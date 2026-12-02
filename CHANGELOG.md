@@ -1,5 +1,25 @@
 # Changelog
 
+## 3.7.12 — 2026-12-02
+
+### Changed
+
+- **Suspend is a toggle with a confirm, not a direct
+  submit.** Each row has one status button — Suspend
+  (yellow) when active, Activate (green) when suspended —
+  and clicking it opens a confirm modal naming the person
+  ("Suspend Jane Doe (jane.doe@example.com)? They will
+  not be able to sign in until they are activated
+  again."). Cancel leaves them untouched; the modal's
+  confirm posts to the same suspend/reactivate endpoints
+  as before, so the self-suspend guard still applies.
+- **The button never shifts the row:** both labels share
+  a 75px min-width — the measured width of the wider
+  label ("Suspend", 74.8px; "Activate" is 70.3px) at
+  btn-sm size. Min-width, not width, so a font that
+  renders a pixel wider grows the button instead of
+  clipping it.
+
 ## 3.7.11 — 2026-12-02
 
 ### Changed

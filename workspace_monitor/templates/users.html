@@ -35,18 +35,15 @@
       <td>
         <div class="d-flex gap-1">
           <button type="button" class="btn btn-sm btn-outline-primary user-edit" data-email="{{ row.email }}" data-full-name="{{ row.full_name }}" data-department="{{ row.department }}" data-title="{{ row.title }}" data-role="{{ row.role }}">Edit</button>
+          {# One toggle button, not a direct submit: it opens
+             the confirm modal below, which posts to the
+             suspend or reactivate endpoint. Both labels share
+             .user-status-btn's fixed width so the toggle
+             never shifts the row. #}
           {% if row.is_suspended %}
-          <form method="post" action="{{ url_for('users.reactivate_user') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <input type="hidden" name="email" value="{{ row.email }}">
-            <button type="submit" class="btn btn-sm btn-success">Reactivate</button>
-          </form>
+          <button type="button" class="btn btn-sm btn-success user-status-btn user-status-toggle" data-email="{{ row.email }}" data-full-name="{{ row.full_name }}" data-action="reactivate">Activate</button>
           {% else %}
-          <form method="post" action="{{ url_for('users.suspend_user') }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-            <input type="hidden" name="email" value="{{ row.email }}">
-            <button type="submit" class="btn btn-sm btn-warning">Suspend</button>
-          </form>
+          <button type="button" class="btn btn-sm btn-warning user-status-btn user-status-toggle" data-email="{{ row.email }}" data-full-name="{{ row.full_name }}" data-action="suspend">Suspend</button>
           {% endif %}
         </div>
       </td>
@@ -142,6 +139,33 @@
     </div>
   </div>
 </div>
+{# Confirm before flipping a user's status: suspending locks
+   them out, activating lets them back in. One modal for both
+   directions — the script sets the title, text, form action
+   and confirm button from the clicked toggle. Like the editor
+   modal, the open/fill script ships to the freeze; only the
+   submit is inert there. #}
+<div class="modal fade" id="user-status-modal" tabindex="-1" aria-labelledby="user-status-modal-title" aria-hidden="true" data-suspend-url="{{ url_for('users.suspend_user') }}" data-reactivate-url="{{ url_for('users.reactivate_user') }}">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="user-status-modal-title">Suspend user</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p id="user-status-modal-text"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <form id="user-status-form" method="post" action="{{ url_for('users.suspend_user') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="email" id="user-status-email">
+          <button type="submit" class="btn btn-warning" id="user-status-submit">Suspend user</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
 <script>
 (function () {
   var modalEl = document.getElementById('user-editor-modal');
@@ -151,6 +175,34 @@
     // after this script, so the constructor would throw here.
     if (!userModal) userModal = new bootstrap.Modal(modalEl);
     return userModal;
+  }
+  var statusModalEl = document.getElementById('user-status-modal');
+  var statusModal = null;
+  function getStatusModal() {
+    if (!statusModal) statusModal = new bootstrap.Modal(statusModalEl);
+    return statusModal;
+  }
+  function openStatusModal(action, data) {
+    var form = document.getElementById('user-status-form');
+    var title = document.getElementById('user-status-modal-title');
+    var text = document.getElementById('user-status-modal-text');
+    var submit = document.getElementById('user-status-submit');
+    document.getElementById('user-status-email').value = data.email;
+    var who = data.fullName + ' (' + data.email + ')';
+    if (action === 'suspend') {
+      title.textContent = 'Suspend user';
+      text.textContent = 'Suspend ' + who + '? They will not be able to sign in until they are activated again.';
+      form.action = statusModalEl.dataset.suspendUrl;
+      submit.textContent = 'Suspend user';
+      submit.className = 'btn btn-warning';
+    } else {
+      title.textContent = 'Activate user';
+      text.textContent = 'Activate ' + who + '? They will be able to sign in again.';
+      form.action = statusModalEl.dataset.reactivateUrl;
+      submit.textContent = 'Activate user';
+      submit.className = 'btn btn-success';
+    }
+    getStatusModal().show();
   }
   function openUserModal(mode, data) {
     var form = document.getElementById('user-editor-form');
@@ -221,6 +273,14 @@
       toggleBtn.setAttribute('aria-pressed', showing ? 'false' : 'true');
       var icon = toggleBtn.querySelector('i');
       if (icon) icon.className = showing ? 'bi bi-eye' : 'bi bi-eye-slash';
+      return;
+    }
+    var statusBtn = event.target.closest('.user-status-toggle');
+    if (statusBtn) {
+      openStatusModal(statusBtn.dataset.action, {
+        email: statusBtn.dataset.email,
+        fullName: statusBtn.dataset.fullName
+      });
       return;
     }
     var addBtn = event.target.closest('.user-add');

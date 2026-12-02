@@ -464,6 +464,11 @@ def test_freeze_users_modal_and_banner(tmp_path, monkeypatch):
     assert 'user-add"' in html
     assert html.count('user-edit"') == 15
     assert "user changes" in html
+    # The status toggle + confirm modal freeze too: opening is
+    # client-side, only the submit is inert.
+    assert 'id="user-status-modal"' in html
+    assert html.count('user-status-toggle"') == 15
+    assert html.count(">Suspend</button>") == 15
 
 
 def test_freeze_home_shows_demo_data(tmp_path, monkeypatch):

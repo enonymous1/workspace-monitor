@@ -225,6 +225,16 @@ main h1 {
   margin-right: 0.35rem;
 }
 
+/* Suspend/Activate toggle: both labels share one width so
+   flipping a user's status never shifts the row. 75px is the
+   measured width of the wider label ("Suspend", 74.8px;
+   "Activate" is 70.3px) at btn-sm size. min-width, not width:
+   if a font renders a pixel wider, the button grows instead
+   of clipping. */
+.user-status-btn {
+  min-width: 75px;
+}
+
 /* Printing the schedule: hide the app chrome and the filters,
    print black on white. Dark-mode light text would vanish on
    paper when backgrounds are not printed, and badge pills

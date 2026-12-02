@@ -147,6 +147,38 @@ def test_users_page_has_modal_not_inline_forms(client):
     assert html.count("btn-outline-primary user-edit") == 15
 
 
+def test_suspend_button_is_a_confirm_toggle(client):
+    """Suspend is no longer a direct submit: one toggle button
+    per row opens the status modal, which posts to the suspend
+    or reactivate endpoint. Both labels share the fixed-width
+    class so flipping status never shifts the row."""
+    from pathlib import Path
+
+    login(client)
+    html = client.get("/users").get_data(as_text=True)
+    assert 'id="user-status-modal"' in html
+    assert 'id="user-status-form"' in html
+    assert 'id="user-status-email"' in html
+    assert 'data-suspend-url="/users/suspend"' in html
+    assert 'data-reactivate-url="/users/reactivate"' in html
+    assert html.count('user-status-toggle"') == 15
+    # All 15 seeded users are active, so every row shows the
+    # Suspend label; the Activate label is exercised by the
+    # browser check after a real suspend.
+    assert html.count(">Suspend</button>") == 15
+    assert ">Reactivate</button>" not in html
+    # No per-row direct-submit forms remain: the only
+    # action="/users/suspend" is the modal's own form, and
+    # reactivate reaches the page only as a data attribute.
+    assert html.count('action="/users/suspend"') == 1
+    assert 'action="/users/reactivate"' not in html
+    css = (
+        Path(__file__).resolve().parent.parent / "workspace_monitor" / "static" / "style.css"
+    ).read_text(encoding="utf-8")
+    status_rule = css.split(".user-status-btn {")[1].split("}")[0]
+    assert "min-width: 75px;" in status_rule
+
+
 def test_password_fields_have_unmask_toggles(client):
     """Every password field in the user modal (add password, new
     password, confirm) carries an eye toggle so a typed password

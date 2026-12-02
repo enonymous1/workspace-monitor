@@ -26,7 +26,7 @@ from flask import Flask, session
 from workspace_monitor.config import Settings
 from workspace_monitor.rate_limit import LoginRateLimiter
 
-__version__ = "3.7.11"
+__version__ = "3.7.12"
 
 logger = logging.getLogger(__name__)
 
