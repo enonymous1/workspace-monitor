@@ -1,5 +1,24 @@
 # Changelog
 
+## 3.7.15 — 2026-12-02
+
+### Security
+
+- **Dependency bumps clear all five open Dependabot alerts.**
+  Flask 3.1.0 → 3.1.3 (fallback signing key, fixed in 3.1.1;
+  missing `Vary: Cookie` on the session, fixed in 3.1.3),
+  requests 2.32.3 → 2.34.2 (.netrc credentials leak via
+  malicious URLs, fixed in 2.32.4; insecure temp file reuse
+  in `extract_zipped_paths()`, fixed in 2.33.0), pytest
+  8.3.4 → 9.2.0 (vulnerable tmpdir handling, fixed in
+  9.0.3). None of the five was practically exploitable in
+  this app — pytest is dev-only, the .netrc leak needs a
+  `~/.netrc` with credentials, the Flask key issue needs
+  key rotation configured, and there is no shared cache
+  here — but the bumps are three one-line pin changes and
+  the full suite passes on the new versions. No app code
+  changed.
+
 ## 3.7.14 — 2026-12-02
 
 ### Changed
