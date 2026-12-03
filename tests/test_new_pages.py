@@ -327,3 +327,157 @@ def test_classroom_mocked_api(monkeypatch, client):
     assert "Demo Training" in html
     assert "Safety 101" in html
     assert classroom_module.API_BASE.startswith("https://classroom.googleapis.com")
+
+
+def test_collateral_add_edit_delete_are_modals(client):
+    """Add / Edit / Delete / Mail-out are modals now, opened
+    from the Items and Mail-out history cards — the three
+    inline form cards are gone, and the row no longer asks
+    for a typed ID (the Edit and Delete modals take the id
+    from the clicked row). No route changed."""
+    login(client)
+    html = client.get("/collateral").get_data(as_text=True)
+    for modal in ("item-add-modal", "item-edit-modal", "item-delete-modal", "mailout-add-modal"):
+        assert f'id="{modal}"' in html
+    assert html.count('item-add"') == 1
+    assert html.count('item-edit"') == 3
+    assert html.count('item-delete"') == 3
+    assert html.count('mailout-add"') == 1
+    assert '<h3 class="card-title">Add item</h3>' not in html
+    assert '<h3 class="card-title">Update stock / status</h3>' not in html
+    assert '<h3 class="card-title">Record a mail-out</h3>' not in html
+    # The edit/delete forms carry no action in the static HTML;
+    # the script sets it from the clicked row. The add forms do.
+    assert 'action="/collateral/update/' not in html
+    assert 'action="/collateral/delete/' not in html
+    assert html.count('action="/collateral/add"') == 1
+    assert html.count('action="/collateral/mailout"') == 1
+    # The mail-out picks its item from a dropdown, not a typed ID.
+    assert '<option value="1">Spring mail-out pamphlet</option>' in html
+    # The Edit modal offers stock/status only — no name or type.
+    assert html.count('name="name"') == 1
+    # Edit the flyer (no mail-outs), then delete it.
+    response = client.post(
+        "/collateral/update/3",
+        data={"quantity": "41", "reorder_level": "100", "status": "draft"},
+        follow_redirects=True,
+    )
+    assert "Collateral item updated." in response.get_data(as_text=True)
+    assert ">41<" in client.get("/collateral").get_data(as_text=True)
+    response = client.post("/collateral/delete/3", follow_redirects=True)
+    assert "Collateral item deleted." in response.get_data(as_text=True)
+    assert "Services flyer" not in client.get("/collateral").get_data(as_text=True)
+    # Standard users see the tables but no modals.
+    login(client, "user@example.com")
+    html = client.get("/collateral").get_data(as_text=True)
+    assert 'id="item-add-modal"' not in html
+    assert html.count('item-edit"') == 0
+    assert html.count('item-delete"') == 0
+    assert 'id="mailout-add-modal"' not in html
+
+
+def test_mileage_add_and_upload_are_header_modals(client):
+    """Add mileage (+) and Upload (upload icon) live on the
+    Your Recorded Mileage card; the two inline form cards
+    are gone. The filter form and the frozen filter hooks
+    are untouched, and the modals are for every user, not
+    just privileged ones."""
+    import io
+
+    login(client)
+    html = client.get("/mileage").get_data(as_text=True)
+    assert 'id="mileage-add-modal"' in html
+    assert 'id="mileage-upload-modal"' in html
+    assert html.count('mileage-add"') == 1
+    assert html.count('mileage-upload"') == 1
+    assert '<h3 class="card-title">Add mileage</h3>' not in html
+    assert '<h3 class="card-title">Upload from CSV / Excel</h3>' not in html
+    assert 'enctype="multipart/form-data"' in html
+    assert 'accept=".csv,.xlsx"' in html
+    assert 'id="mileage-user-filter"' in html
+    assert 'id="mileage-totals"' in html
+    assert html.count('data-user-email="') == 4
+    response = client.post(
+        "/mileage/add",
+        data={
+            "date": "2026-11-03",
+            "start_location": "Office",
+            "end_location": "Depot",
+            "miles": "12.5",
+            "purpose": "Test run",
+        },
+        follow_redirects=True,
+    )
+    assert "Mileage entry saved." in response.get_data(as_text=True)
+    assert "Test run" in client.get("/mileage").get_data(as_text=True)
+    csv_bytes = (
+        b"date,start_location,end_location,miles,purpose\n2026-11-04,Office,Depot,9.5,Upload test\n"
+    )
+    response = client.post(
+        "/mileage/upload",
+        data={"file": (io.BytesIO(csv_bytes), "test.csv")},
+        follow_redirects=True,
+        content_type="multipart/form-data",
+    )
+    assert "Uploaded 1 entries." in response.get_data(as_text=True)
+    assert "Upload test" in client.get("/mileage").get_data(as_text=True)
+    # Standard users get the modals too.
+    login(client, "user@example.com")
+    html = client.get("/mileage").get_data(as_text=True)
+    assert 'id="mileage-add-modal"' in html
+    assert 'id="mileage-upload-modal"' in html
+
+
+def test_hr_job_add_edit_delete_are_modals(client):
+    """Add a job (+) and Edit/Delete per row are modals now;
+    the two inline form cards are gone, and the row no
+    longer asks for a typed Job ID. No route changed."""
+    login(client)
+    html = client.get("/hr").get_data(as_text=True)
+    for modal in ("job-add-modal", "job-edit-modal", "job-delete-modal"):
+        assert f'id="{modal}"' in html
+    assert html.count('job-edit"') == 2
+    assert html.count('job-delete"') == 2
+    assert html.count('job-add"') == 1
+    assert '<h3 class="card-title">Add a job description</h3>' not in html
+    assert '<h3 class="card-title">Update a posting</h3>' not in html
+    assert 'action="/hr/job/update/' not in html
+    assert 'action="/hr/job/delete/' not in html
+    assert html.count('action="/hr/job/add"') == 1
+    response = client.post(
+        "/hr/job/update/1",
+        data={"status": "closed", "posting_url": "", "applications_count": "5"},
+        follow_redirects=True,
+    )
+    assert "Job posting updated." in response.get_data(as_text=True)
+    assert ">closed<" in client.get("/hr").get_data(as_text=True)
+    response = client.post("/hr/job/delete/2", follow_redirects=True)
+    assert "Job posting deleted." in response.get_data(as_text=True)
+    assert "Delivery Driver" not in client.get("/hr").get_data(as_text=True)
+    login(client, "user@example.com")
+    html = client.get("/hr").get_data(as_text=True)
+    assert 'id="job-add-modal"' not in html
+    assert html.count('job-edit"') == 0
+    assert html.count('job-delete"') == 0
+
+
+def test_voice_log_add_delete_are_modals(client):
+    """Log a call (+) and Delete per row are modals now; the
+    inline form card is gone. There is no Edit modal — the
+    log has no update endpoint. No route changed."""
+    login(client)
+    html = client.get("/voice").get_data(as_text=True)
+    assert 'id="voice-log-add-modal"' in html
+    assert 'id="voice-log-delete-modal"' in html
+    assert html.count('voice-log-delete"') == 2
+    assert html.count('voice-log-add"') == 1
+    assert '<h3 class="card-title">Log a call / voicemail</h3>' not in html
+    assert 'action="/voice/log/delete/' not in html
+    assert html.count('action="/voice/log"') == 1
+    response = client.post("/voice/log/delete/1", follow_redirects=True)
+    assert "Voice log entry deleted." in response.get_data(as_text=True)
+    assert client.get("/voice").get_data(as_text=True).count('voice-log-delete"') == 1
+    login(client, "user@example.com")
+    html = client.get("/voice").get_data(as_text=True)
+    assert 'id="voice-log-add-modal"' not in html
+    assert html.count('voice-log-delete"') == 0

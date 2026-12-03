@@ -503,3 +503,43 @@ def test_freeze_home_shows_demo_data(tmp_path, monkeypatch):
     html = (out_dir / "index.html").read_text(encoding="utf-8")
     assert "System Administrator" in html
     assert "Attendance records" in html
+
+
+def test_freeze_modal_pages_carry_their_modals(tmp_path, monkeypatch):
+    """The Collateral, HR, Voice, and Mileage modals freeze
+    too: the open/fill scripts ship to the static pages (the
+    submits are inert there, like every frozen form), and the
+    per-row Edit/Delete buttons keep their counts. Standard
+    renders have no privileged modals."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+    collateral = (out_dir / "collateral.html").read_text(encoding="utf-8")
+    for modal in ("item-add-modal", "item-edit-modal", "item-delete-modal", "mailout-add-modal"):
+        assert f'id="{modal}"' in collateral
+    assert collateral.count('item-edit"') == 3
+    assert collateral.count('item-delete"') == 3
+    assert collateral.count('item-add"') == 1
+    assert collateral.count('mailout-add"') == 1
+    standard = (out_dir / "collateral-standard.html").read_text(encoding="utf-8")
+    assert 'id="item-add-modal"' not in standard
+    hr = (out_dir / "hr.html").read_text(encoding="utf-8")
+    for modal in ("job-add-modal", "job-edit-modal", "job-delete-modal"):
+        assert f'id="{modal}"' in hr
+    assert hr.count('job-edit"') == 2
+    assert hr.count('job-delete"') == 2
+    voice = (out_dir / "voice.html").read_text(encoding="utf-8")
+    assert 'id="voice-log-add-modal"' in voice
+    assert 'id="voice-log-delete-modal"' in voice
+    assert voice.count('voice-log-delete"') == 2
+    mileage = (out_dir / "mileage.html").read_text(encoding="utf-8")
+    assert 'id="mileage-add-modal"' in mileage
+    assert 'id="mileage-upload-modal"' in mileage
+    assert mileage.count('mileage-add"') == 1
+    assert mileage.count('mileage-upload"') == 1
+    assert 'id="mileage-user-filter"' in mileage
+    assert mileage.count('data-user-email="') == 4

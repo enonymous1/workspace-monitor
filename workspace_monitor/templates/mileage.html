@@ -4,14 +4,20 @@
 {% block content %}
 <h1>Mileage Log &amp; tracking</h1>
 
-    {% call card("Your Recorded Mileage") %}
+{% set mileage_actions %}
+<div class="d-flex gap-1">
+  <button type="button" class="btn btn-sm btn-outline-secondary mileage-add" aria-label="Add mileage"><i class="bi bi-plus-lg"></i></button>
+  <button type="button" class="btn btn-sm btn-outline-secondary mileage-upload" aria-label="Upload mileage"><i class="bi bi-upload"></i></button>
+</div>
+{% endset %}
+    {% call card("Your Recorded Mileage", header_actions_html=mileage_actions) %}
 {# id="mileage-totals": the frozen site's in-browser filter
    recomputes these from the visible rows (see freeze.py). #}
 <p id="mileage-totals">Total Miles: {{ total_miles }} &nbsp; Entries: {{ total_entries }} &nbsp; Verified: {{ verified }}</p>
 {% if all_users %}
 {# id="mileage-user-filter": the frozen site's in-browser
    filter hooks this select (see scripts/freeze.py); the
-   Add-mileage form below has its own user_email select. #}
+   Add-mileage modal below has its own user_email select. #}
 <form method="get" action="{{ url_for('mileage.mileage') }}">
   <label>View logs for
     <select name="user_email" id="mileage-user-filter" class="form-select">
@@ -38,34 +44,99 @@
 <p><a href="{{ url_for('mileage.export_mileage') }}">Export Mileage to CSV</a></p>
 
     {% endcall %}
-    {% call card("Add mileage") %}
-<form method="post" action="{{ url_for('mileage.add_mileage') }}">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <label>Date <input type="date" name="date" required class="form-control"></label>
-  <label>Start location <input type="text" name="start_location" required class="form-control"></label>
-  <label>End location <input type="text" name="end_location" required class="form-control"></label>
-  <label>Miles <input type="number" step="any" min="0.01" name="miles" required class="form-control"></label>
-  <label>Purpose <input type="text" name="purpose" required class="form-control"></label>
-  {% if all_users %}
-  <label>File for (Admin/Supervisor only)
-    <select name="user_email" class="form-select">
-      {% for u in all_users %}
-      <option value="{{ u.email }}">{{ u.full_name }} ({{ u.email }})</option>
-      {% endfor %}
-    </select>
-  </label>
-  {% endif %}
-  <button type="submit" class="btn btn-primary">Save mileage</button>
-</form>
-
-    {% endcall %}
-    {% call card("Upload from CSV / Excel") %}
-<p>Format: date, start_location, end_location, miles, purpose</p>
-<form method="post" action="{{ url_for('mileage.upload_mileage') }}" enctype="multipart/form-data">
-  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-  <label>Upload Mileage Log <input type="file" name="file" accept=".csv,.xlsx" required class="form-control"></label>
-  <button type="submit" class="btn btn-primary">Upload (one transaction)</button>
-</form>
-<p>Bulk upload validates all rows first, then inserts them in one transaction. A bad row rejects the whole file — nothing is half-imported.</p>
-    {% endcall %}
+{# The Add-mileage and Upload modals live here, so the two
+   form cards below are gone: the page is one table card
+   with its + and upload buttons at the right. #}
+<div class="modal fade" id="mileage-add-modal" tabindex="-1" aria-labelledby="mileage-add-modal-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="mileage-add-modal-title">Add mileage</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="mileage-add-form" method="post" action="{{ url_for('mileage.add_mileage') }}">
+        <div class="modal-body">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <div class="mb-3">
+            <label class="form-label" for="mileage-add-date">Date</label>
+            <input type="date" class="form-control" id="mileage-add-date" name="date" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="mileage-add-start">Start location</label>
+            <input type="text" class="form-control" id="mileage-add-start" name="start_location" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="mileage-add-end">End location</label>
+            <input type="text" class="form-control" id="mileage-add-end" name="end_location" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="mileage-add-miles">Miles</label>
+            <input type="number" step="any" min="0.01" class="form-control" id="mileage-add-miles" name="miles" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="mileage-add-purpose">Purpose</label>
+            <input type="text" class="form-control" id="mileage-add-purpose" name="purpose" required>
+          </div>
+          {% if all_users %}
+          <div class="mb-3">
+            <label class="form-label" for="mileage-add-user">File for (Admin/Supervisor only)</label>
+            <select class="form-select" id="mileage-add-user" name="user_email">
+              {% for u in all_users %}
+              <option value="{{ u.email }}">{{ u.full_name }} ({{ u.email }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endif %}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save mileage</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<div class="modal fade" id="mileage-upload-modal" tabindex="-1" aria-labelledby="mileage-upload-modal-title" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="mileage-upload-modal-title">Upload from CSV / Excel</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="mileage-upload-form" method="post" action="{{ url_for('mileage.upload_mileage') }}" enctype="multipart/form-data">
+        <div class="modal-body">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <p class="text-muted small">Format: date, start_location, end_location, miles, purpose</p>
+          <div class="mb-3">
+            <label class="form-label" for="mileage-upload-file">Upload Mileage Log</label>
+            <input type="file" class="form-control" id="mileage-upload-file" name="file" accept=".csv,.xlsx" required>
+          </div>
+          <p class="text-muted small">Bulk upload validates all rows first, then inserts them in one transaction. A bad row rejects the whole file — nothing is half-imported.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Upload (one transaction)</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  // Bootstrap's bundle loads at the end of base.html's body,
+  // after this script — so the Modal is built lazily, on
+  // first open, the same as the Users and Directory modals.
+  var modals = {};
+  function getModal(id) {
+    if (!modals[id]) modals[id] = new bootstrap.Modal(document.getElementById(id));
+    return modals[id];
+  }
+  document.addEventListener('click', function (event) {
+    var addBtn = event.target.closest('.mileage-add');
+    if (addBtn) { getModal('mileage-add-modal').show(); return; }
+    var uploadBtn = event.target.closest('.mileage-upload');
+    if (uploadBtn) { getModal('mileage-upload-modal').show(); return; }
+  });
+})();
+</script>
 {% endblock %}

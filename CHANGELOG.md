@@ -1,5 +1,38 @@
 # Changelog
 
+## 3.7.17 — 2026-12-03
+
+### Changed
+
+- **Collateral, Mileage, HR, and Voice get the same
+  modal treatment as Users and Directory.** Every inline
+  Add card is a + button on its table card now, every
+  Update card is a per-row Edit button opening a modal
+  prefilled from that row, and every direct-submit Delete
+  asks first via a confirm modal. No route changed — all
+  the POST endpoints already existed.
+  - Collateral: + on Items (Add item), Edit per row
+    (stock/status only — name and type stay uneditable,
+    so mail-out history stays unambiguous), Delete
+    confirm per row, + on Mail-out history (Record a
+    mail-out, with an item dropdown instead of a typed
+    ID).
+  - Mileage: + and an upload icon, both top-right on
+    Your Recorded Mileage (Add mileage, Upload CSV /
+    Excel). The Filter form, Export link, and the frozen
+    filter hooks are untouched; the modals are for every
+    user, not just privileged ones.
+  - HR: + on Job descriptions (Add a job), Edit per row
+    (status, posting URL, applications — the only fields
+    the update endpoint takes), Delete confirm per row.
+    The roster card has no forms and is unchanged.
+  - Voice: + on the Call & voicemail log (Log a call),
+    Delete confirm per row. No Edit modal — the log has
+    no update endpoint.
+  The modal open/fill scripts ship to the frozen Pages
+  demo, like the Users and Directory modals; only the
+  submits are inert there.
+
 ## 3.7.16 — 2026-12-02
 
 ### Changed
