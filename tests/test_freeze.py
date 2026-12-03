@@ -543,3 +543,26 @@ def test_freeze_modal_pages_carry_their_modals(tmp_path, monkeypatch):
     assert mileage.count('mileage-upload"') == 1
     assert 'id="mileage-user-filter"' in mileage
     assert mileage.count('data-user-email="') == 4
+
+
+def test_freeze_classroom_shows_sample_courses(tmp_path, monkeypatch):
+    """The frozen Classroom page shows the labeled samples —
+    the freeze renders with no token, so the demo site gets
+    a complete-looking Classroom page. The Standard render
+    is the 403 page, with no samples on it."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+    classroom = (out_dir / "classroom.html").read_text(encoding="utf-8")
+    assert "Sample data" in classroom
+    assert "Demo Training" in classroom
+    assert "Safety 101" in classroom
+    assert "Demo Refresher" in classroom
+    assert "Not connected" in classroom
+    standard = (out_dir / "classroom-standard.html").read_text(encoding="utf-8")
+    assert "Sample data" not in standard
+    assert "Demo Training" not in standard

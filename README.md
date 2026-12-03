@@ -39,7 +39,7 @@ python -m http.server --directory freeze-site 8000
 - **Collateral** — CRUD for pamphlets, business cards, and flyers (quantity, reorder level, unit cost, vendor, status), with a below-reorder-level list and a mail-out log that reduces stock by recipients sent. An item with mail-out history cannot be deleted — archive it instead.
 - **HR & hiring** — employee roster (pay-cycle hours are Admin-only), job-description CRUD (title, description, location, pay range, status, posting URL, manual application count), and links out to the Indeed Employer Dashboard and Indeed's post-a-job page. There is no Indeed sync: Indeed's posting APIs need partner approval, so posting happens in Indeed itself.
 - **Voice (manual only)** — Google Voice has no public API, so this page cannot pull calls, texts, or voicemails. It is a staff-entered call/voicemail log with an open follow-up count, plus a link to Google Voice for the real inbox.
-- **Classroom (read-only, Admin/Supervisor only)** — if `WORKSPACE_MONITOR_CLASSROOM_TOKEN` is set, lists courses and coursework live from the Classroom API (read-only scopes only, nothing is stored in this app's database). If no token is set, the page shows setup steps instead of fake courses. Most useful for staff training/onboarding courses.
+- **Classroom (read-only, Admin/Supervisor only)** — if `WORKSPACE_MONITOR_CLASSROOM_TOKEN` is set, lists courses and coursework live from the Classroom API (read-only scopes only, nothing is stored in this app's database). If no token is set, the page shows two labeled sample courses above the setup steps. Most useful for staff training/onboarding courses.
 - **AdminLTE shell** — collapsible sidebar grouped as Main / People / Operations, AdminLTE cards on every page (reusable Jinja macro in `templates/components/cards.html`), and small-box widgets on Home. AdminLTE 4.10.0 + Bootstrap 5.3.8 are vendored under `static/vendor/` (see `THIRD_PARTY_NOTICES.md`), so the app works offline; routes, auth, and data are unchanged from v3.1.0.
 - **Theme** — follows your device's light/dark preference by default, with a Dark/Light button in the header to override it. Your choice is saved in the browser (`wm-theme`); with no saved choice it keeps following the system. Implemented as Bootstrap's `data-bs-theme`, set before the stylesheets load so there is no flash.
 
@@ -105,7 +105,7 @@ python run_app.py
 | `WORKSPACE_MONITOR_AUTO_SEED` | `0` | `1` seeds the demo dataset on start (demo only). |
 | `WORKSPACE_MONITOR_LOGIN_MAX_FAILURES` / `WORKSPACE_MONITOR_LOGIN_WINDOW_SECONDS` | `5` / `900` | Failed-login rate limit per IP (15 minutes). |
 | `WORKSPACE_MONITOR_API_TIMEOUT` | `10` | Seconds for Nominatim/OSRM requests. |
-| `WORKSPACE_MONITOR_CLASSROOM_TOKEN` | *(unset)* | Short-lived Google Classroom OAuth access token (read-only scopes). When unset, the Classroom page shows setup steps instead of courses. Never commit it. |
+| `WORKSPACE_MONITOR_CLASSROOM_TOKEN` | *(unset)* | Short-lived Google Classroom OAuth access token (read-only scopes). When unset, the Classroom page shows labeled sample courses above the setup steps. Never commit it. |
 
 ## Architecture
 

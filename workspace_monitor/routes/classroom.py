@@ -2,9 +2,10 @@
 
 Student and training data is sensitive, so Standard users
 do not see this page at all. When no token is configured
-the page is a setup guide, not a fake dashboard — see
-classroom.py for how the token is supplied and why it is
-never stored in the repo or the database.
+the page shows two labeled sample courses above the setup
+guide — the samples are clearly marked and never mix with
+real data. See classroom.py for how the token is supplied
+and why it is never stored in the repo or the database.
 """
 
 from __future__ import annotations

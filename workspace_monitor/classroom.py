@@ -10,9 +10,13 @@ courses, coursework, and rosters. No grades are written, no
 assignments are created, and no token is ever written to the
 database or to disk by this app.
 
-If the token is missing or expired, the page reports
-"not connected" with setup steps instead of showing fake
-courses. Getting a token is a Google Cloud Console step
+If the token is missing, the page shows two labeled
+sample courses above the setup steps — the samples are
+clearly marked "Sample data" and never mix with real
+courses, the same way the rest of the demo seed is
+fictional and labeled. If the token is expired or
+rejected, the page reports the error instead, never
+samples. Getting a token is a Google Cloud Console step
 (OAuth client, Classroom read-only scopes, consent) — see
 the Classroom template and README. Token refresh is the
 owner's responsibility until a full OAuth flow is added;
@@ -70,16 +74,59 @@ def fetch_coursework(token: str, course_id: str) -> list[dict]:
     return response.json().get("courseWork", [])
 
 
+# Two fictional courses, shown only when no token is
+# configured, under a "Sample data" banner (see the
+# template). They are shaped exactly like the real API
+# response, with obviously fictional names, so the page
+# demonstrates its layout on the demo without ever
+# looking like a connected account.
+SAMPLE_COURSES: list[dict] = [
+    {
+        "id": "sample-1",
+        "name": "Demo Training",
+        "section": "New hires",
+        "descriptionHeading": "Fictional demo course — staff onboarding.",
+        "coursework": [
+            {
+                "title": "Safety 101",
+                "state": "PUBLISHED",
+                "dueDate": {"year": 2026, "month": 12, "day": 15},
+            },
+            {
+                "title": "Read the staff handbook",
+                "state": "PUBLISHED",
+                "dueDate": {"year": 2026, "month": 12, "day": 18},
+            },
+        ],
+    },
+    {
+        "id": "sample-2",
+        "name": "Demo Refresher",
+        "section": "All staff",
+        "descriptionHeading": "Fictional demo course — annual refresher.",
+        "coursework": [
+            {
+                "title": "Customer service refresher",
+                "state": "PUBLISHED",
+                "dueDate": {"year": 2026, "month": 12, "day": 22},
+            },
+        ],
+    },
+]
+
+
 def get_overview() -> tuple[list[dict], str | None]:
     """Return (courses-with-coursework, error-or-None).
 
-    Each course dict gains a ``coursework`` list. On any
-    failure the error string is returned and courses is [] —
-    the page shows the error, never partial or invented data.
+    Each course dict gains a ``coursework`` list. A missing
+    token returns the labeled samples with error ``"sample"``;
+    on any API failure the error string is returned and
+    courses is [] — the page shows the error, never partial
+    or invented data.
     """
     token = get_token()
     if not token:
-        return [], "not_configured"
+        return SAMPLE_COURSES, "sample"
     try:
         courses = fetch_courses(token)
     except ClassroomError as exc:

@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.7.18 — 2026-12-03
+
+### Changed
+
+- **Classroom shows sample courses when no token is
+  configured.** Two fictional courses ("Demo Training"
+  with "Safety 101" and "Read the staff handbook", "Demo
+  Refresher" with "Customer service refresher") render
+  under a "Sample data" banner that says plainly this is
+  not your real data, with the setup steps kept underneath.
+  A real token still shows only real courses — the samples
+  never mix with live data — and a rejected or expired
+  token shows the error, never samples. The frozen Pages
+  demo gets a complete-looking Classroom page the same
+  way. This replaces the old rule (no courses shown, none
+  invented): the samples are labeled fiction, like the
+  rest of the demo seed.
+
 ## 3.7.17 — 2026-12-03
 
 ### Changed

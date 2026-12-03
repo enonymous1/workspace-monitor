@@ -291,14 +291,42 @@ def test_voice_manual_log_and_no_sync_claim(client):
     assert "Test Caller" in client.get("/voice").get_data(as_text=True)
 
 
-def test_classroom_not_configured_and_standard_forbidden(client, monkeypatch):
+def test_classroom_shows_sample_courses_when_not_configured(client, monkeypatch):
+    """No token: two labeled sample courses above the setup
+    steps — the page demonstrates its layout without looking
+    like a connected account. Standard users still get 403."""
     monkeypatch.delenv("WORKSPACE_MONITOR_CLASSROOM_TOKEN", raising=False)
     login(client, "user@example.com")
     assert client.get("/classroom").status_code == 403
     login(client)
     html = client.get("/classroom").get_data(as_text=True)
+    assert "Sample data" in html
+    assert "Demo Training" in html
+    assert "Safety 101" in html
+    assert "Demo Refresher" in html
     assert "Not connected" in html
     assert "classroom.courses.readonly" in html
+    # The banner comes before the courses, and the setup
+    # steps come after them.
+    assert html.index("Sample data") < html.index("Demo Training")
+    assert html.index("Demo Training") < html.index("Not connected")
+
+
+def test_classroom_error_shows_no_samples(client, monkeypatch):
+    """A rejected token shows the error, never the samples."""
+    import workspace_monitor.routes.classroom as classroom_route
+
+    monkeypatch.setenv("WORKSPACE_MONITOR_CLASSROOM_TOKEN", "bad-token")
+    monkeypatch.setattr(
+        classroom_route,
+        "get_overview",
+        lambda: ([], "Token rejected (401). Re-authorize and set a fresh token."),
+    )
+    login(client)
+    html = client.get("/classroom").get_data(as_text=True)
+    assert "Token rejected (401)" in html
+    assert "Sample data" not in html
+    assert "Demo Training" not in html
 
 
 def test_classroom_mocked_api(monkeypatch, client):
@@ -306,6 +334,8 @@ def test_classroom_mocked_api(monkeypatch, client):
     import workspace_monitor.routes.classroom as classroom_route
 
     monkeypatch.setenv("WORKSPACE_MONITOR_CLASSROOM_TOKEN", "fake-token")
+    # The mock stands in for real API data, so it uses
+    # realistic names — never the samples' "Demo ..." names.
     monkeypatch.setattr(
         classroom_route,
         "get_overview",
@@ -313,8 +343,8 @@ def test_classroom_mocked_api(monkeypatch, client):
             [
                 {
                     "id": "c1",
-                    "name": "Demo Training",
-                    "coursework": [{"title": "Safety 101", "state": "PUBLISHED"}],
+                    "name": "Staff Onboarding 2026",
+                    "coursework": [{"title": "Fire safety walkthrough", "state": "PUBLISHED"}],
                 }
             ],
             None,
@@ -324,8 +354,11 @@ def test_classroom_mocked_api(monkeypatch, client):
     # replaces it in the route module.
     login(client)
     html = client.get("/classroom").get_data(as_text=True)
-    assert "Demo Training" in html
-    assert "Safety 101" in html
+    assert "Staff Onboarding 2026" in html
+    assert "Fire safety walkthrough" in html
+    # Real data never carries the sample banner or samples.
+    assert "Sample data" not in html
+    assert "Demo Training" not in html
     assert classroom_module.API_BASE.startswith("https://classroom.googleapis.com")
 
 

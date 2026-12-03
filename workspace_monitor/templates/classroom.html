@@ -7,22 +7,12 @@
 <p>Read-only, Admin/Supervisor only. No assignments are created, no grades are changed, and no Classroom data is stored in this app's database — it is read live on each page load.</p>
 
     {% endcall %}
-{% if error == "not_configured" %}
-    {% call card("Not connected") %}
-<p>No Classroom token is configured, so no courses are shown here (and none are invented).</p>
-<ol>
-  <li>In Google Cloud Console, create an OAuth client for the business's Google account and enable the Classroom API.</li>
-  <li>Authorize with read-only scopes only: <code>classroom.courses.readonly</code>, <code>classroom.coursework.students.readonly</code>, <code>classroom.rosters.readonly</code>.</li>
-  <li>Set the resulting short-lived access token as <code>WORKSPACE_MONITOR_CLASSROOM_TOKEN</code> when starting the app. Do not commit it, and do not put it in the database.</li>
-  <li>Reload this page. If the token is rejected or expired, the error will be shown here instead of fake data.</li>
-</ol>
-<p>This page is most useful for staff training / onboarding courses. For a general business with no training classes, it will simply show an empty course list once connected.</p>
+{% if error == "sample" %}
+    {% call card("Sample data") %}
+<p>These are <strong>sample courses</strong> — no Classroom token is configured, so this is not your real data. Connect Google Classroom to see your real courses.</p>
     {% endcall %}
-{% elif error %}
-    {% call card("Classroom error") %}
-<p class="flash error">{{ error }}</p>
-    {% endcall %}
-{% else %}
+{% endif %}
+{% if courses %}
     {% call card("Courses (" ~ courses|length ~ ")") %}
 {% for course in courses %}
   <h3>{{ course.name }} {% if course.section %}— {{ course.section }}{% endif %}</h3>
@@ -40,6 +30,26 @@
   <p>No coursework returned for this course.</p>
   {% endif %}
 {% endfor %}
+    {% endcall %}
+{% elif not error %}
+    {% call card("Courses (0)") %}
+<p>No courses were returned for this account.</p>
+    {% endcall %}
+{% endif %}
+{% if error == "sample" %}
+    {% call card("Not connected") %}
+<p>No Classroom token is configured, so the courses above are samples, not your real classes.</p>
+<ol>
+  <li>In Google Cloud Console, create an OAuth client for the business's Google account and enable the Classroom API.</li>
+  <li>Authorize with read-only scopes only: <code>classroom.courses.readonly</code>, <code>classroom.coursework.students.readonly</code>, <code>classroom.rosters.readonly</code>.</li>
+  <li>Set the resulting short-lived access token as <code>WORKSPACE_MONITOR_CLASSROOM_TOKEN</code> when starting the app. Do not commit it, and do not put it in the database.</li>
+  <li>Reload this page. If the token is rejected or expired, the error will be shown here instead of sample data.</li>
+</ol>
+<p>This page is most useful for staff training / onboarding courses. For a general business with no training classes, it will simply show an empty course list once connected.</p>
+    {% endcall %}
+{% elif error %}
+    {% call card("Classroom error") %}
+<p class="flash error">{{ error }}</p>
     {% endcall %}
 {% endif %}
 {% endblock %}
