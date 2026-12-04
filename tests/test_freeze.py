@@ -566,3 +566,25 @@ def test_freeze_classroom_shows_sample_courses(tmp_path, monkeypatch):
     standard = (out_dir / "classroom-standard.html").read_text(encoding="utf-8")
     assert "Sample data" not in standard
     assert "Demo Training" not in standard
+
+
+def test_freeze_tables_carry_the_sorter(tmp_path, monkeypatch):
+    """The sorter ships to the frozen demo: the whole static/
+    tree is copied, so sort.js is a real file in the freeze
+    and every frozen page loads it. The two no-sort tables
+    stay marked on the frozen pages too."""
+    repo_root = Path(__file__).resolve().parent.parent
+    sys.path.insert(0, str(repo_root / "scripts"))
+    import freeze
+
+    out_dir = tmp_path / "freeze-site"
+    monkeypatch.setattr(sys, "argv", ["freeze.py", "--out", str(out_dir)])
+    freeze.main()
+    assert (out_dir / "static" / "sort.js").exists()
+    directory = (out_dir / "directory.html").read_text(encoding="utf-8")
+    assert 'src="static/sort.js"' in directory
+    assert "<th data-no-sort></th>" in directory
+    attendance = (out_dir / "attendance.html").read_text(encoding="utf-8")
+    assert 'class="table table-striped table-hover" data-no-sort' in attendance
+    month = (out_dir / "schedule-month.html").read_text(encoding="utf-8")
+    assert 'class="table table-bordered month-grid" data-no-sort' in month

@@ -221,7 +221,9 @@ def test_month_is_a_calendar_grid(client):
 
     first_weekday, days_in_month = calendar_module.monthrange(monday.year, monday.month)
     weeks = (first_weekday + days_in_month + 6) // 7
-    grid = re.search(r'<table class="table table-bordered month-grid">(.*?)</table>', html, re.S)
+    grid = re.search(
+        r'<table class="table table-bordered month-grid"[^>]*>(.*?)</table>', html, re.S
+    )
     assert grid
     assert len(re.findall(r"<tr>", grid.group(1))) == weeks + 1  # header + weeks
     assert len(re.findall(r"<td", grid.group(1))) == weeks * 7
@@ -285,7 +287,9 @@ def test_events_show_person_name_not_bare_email(client):
     assert all("jane.doe@example.com" not in text for text in texts)
     assert any("Jane Doe" in text for text in texts)
     month = _html(client, "/schedule?view=month")
-    grid = re.search(r'<table class="table table-bordered month-grid">(.*?)</table>', month, re.S)
+    grid = re.search(
+        r'<table class="table table-bordered month-grid"[^>]*>(.*?)</table>', month, re.S
+    )
     assert grid
     grid_text = re.sub(r"<[^>]+>", "", grid.group(1))
     assert "Jane Doe" in grid_text

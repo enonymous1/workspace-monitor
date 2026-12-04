@@ -16,7 +16,7 @@
     {% set add_contact_btn %}<button type="button" class="btn btn-sm btn-outline-secondary contact-add" aria-label="Add contact"><i class="bi bi-plus-lg"></i></button>{% endset %}
     {% call card("Personal & Workspace Contacts", header_actions_html=add_contact_btn) %}
 <table class="table table-striped table-hover">
-  <thead><tr><th>Name</th><th>Title</th><th>Email</th><th>Phone</th><th>Category</th><th>Owner</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Title</th><th>Email</th><th>Phone</th><th>Category</th><th>Owner</th><th data-no-sort></th></tr></thead>
   <tbody>
   {% for row in rows %}
     <tr>

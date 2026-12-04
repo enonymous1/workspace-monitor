@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from conftest import login
 
@@ -514,3 +515,46 @@ def test_voice_log_add_delete_are_modals(client):
     html = client.get("/voice").get_data(as_text=True)
     assert 'id="voice-log-add-modal"' not in html
     assert html.count('voice-log-delete"') == 0
+
+
+def _template(name):
+    return (
+        Path(__file__).resolve().parent.parent / "workspace_monitor" / "templates" / name
+    ).read_text(encoding="utf-8")
+
+
+def test_tables_sort_by_default(client):
+    """Every data table sorts by clicking a column header
+    (static/sort.js, loaded in base.html), unless the table
+    or the header carries data-no-sort. The two tables that
+    must not sort: attendance records (already sorts
+    server-side through its Sort dropdown) and the schedule
+    month grid (a calendar). Button and color-picker columns
+    never sort, and Last login sorts on the raw ISO time."""
+    repo_root = Path(__file__).resolve().parent.parent
+    base = (repo_root / "workspace_monitor" / "templates" / "base.html").read_text(encoding="utf-8")
+    assert "sort.js" in base
+    sorter = (repo_root / "workspace_monitor" / "static" / "sort.js").read_text(encoding="utf-8")
+    assert "data-no-sort" in sorter
+    assert "aria-sort" in sorter
+    css = (repo_root / "workspace_monitor" / "static" / "style.css").read_text(encoding="utf-8")
+    assert "th.sortable" in css
+
+    assert 'class="table table-striped table-hover" data-no-sort' in _template("attendance.html")
+    assert 'class="table table-bordered month-grid" data-no-sort' in _template("schedule.html")
+    # The schedule list view is a list, so it stays sortable.
+    assert _template("schedule.html").count('class="table table-striped table-hover"') == 1
+
+    users = _template("users.html")
+    assert "<th data-no-sort>Color</th>" in users
+    assert "<th data-no-sort></th>" in users
+    login(client)
+    html = client.get("/users").get_data(as_text=True)
+    assert html.count('data-sort="20') == 15
+
+    assert "<th data-no-sort></th>" in _template("directory.html")
+    assert "<th data-no-sort></th>" in _template("collateral.html")
+    assert "<th data-no-sort></th>" in _template("hr.html")
+    assert "<th data-no-sort></th>" in _template("voice.html")
+    # Mileage has no action column: every header sorts.
+    assert "data-no-sort" not in _template("mileage.html")

@@ -82,7 +82,8 @@
 {% set header_actions %}<a class="btn btn-outline-secondary" href="{{ export_url }}" id="schedule-export">Export (.ics)</a> <button type="button" class="btn btn-outline-secondary" onclick="window.print()">Print</button>{% endset %}
 {% if view == 'month' %}
     {% call card(month_label, nav_prev_url=prev_url, nav_next_url=next_url, title_html=date_input, header_actions_html=header_actions) %}
-<table class="table table-bordered month-grid">
+{# Not sortable: this is a calendar grid, not a list. #}
+<table class="table table-bordered month-grid" data-no-sort>
   <thead><tr><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th><th>Sun</th></tr></thead>
   <tbody>
   {% for week in weeks %}

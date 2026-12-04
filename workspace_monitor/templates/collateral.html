@@ -21,7 +21,7 @@
 {% set add_item_btn %}{% if can_manage %}<button type="button" class="btn btn-sm btn-outline-secondary item-add" aria-label="Add item"><i class="bi bi-plus-lg"></i></button>{% endif %}{% endset %}
     {% call card("Items", header_actions_html=add_item_btn) %}
 <table class="table table-striped table-hover">
-  <thead><tr><th>Name</th><th>Type</th><th>Quantity</th><th>Reorder at</th><th>Unit cost</th><th>Vendor</th><th>Status</th><th>Notes</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Type</th><th>Quantity</th><th>Reorder at</th><th>Unit cost</th><th>Vendor</th><th>Status</th><th>Notes</th><th data-no-sort></th></tr></thead>
   <tbody>
   {% for item in items %}
     <tr>

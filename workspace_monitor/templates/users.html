@@ -12,12 +12,12 @@
     {% call card("All users", header_actions_html=add_user_btn) %}
 <p>Each user has a color, used for their map pin, schedule dot, and filter chip. It defaults to the roster palette; pick another here when two colors are hard to tell apart, or reset it back to the palette color. Add a user with the + at the right; edit one with the Edit button beside Suspend.</p>
 <table class="table table-striped table-hover">
-  <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Title</th><th>Role</th><th>Status</th><th>Last login</th><th>Color</th><th></th></tr></thead>
+  <thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Title</th><th>Role</th><th>Status</th><th>Last login</th><th data-no-sort>Color</th><th data-no-sort></th></tr></thead>
   <tbody>
   {% for row in rows %}
     <tr>
       <td>{{ row.full_name }}</td><td>{{ row.email }}</td><td>{{ row.department }}</td><td>{{ row.title }}</td><td>{{ row.role }}</td>
-      <td>{{ 'Suspended' if row.is_suspended else 'Active' }}</td><td title="{{ row.last_login_time or '' }}">{{ row.last_login_display }}</td>
+      <td>{{ 'Suspended' if row.is_suspended else 'Active' }}</td><td data-sort="{{ row.last_login_time or '' }}" title="{{ row.last_login_time or '' }}">{{ row.last_login_display }}</td>
       <td>
         <form method="post" action="{{ url_for('users.set_color') }}" class="d-flex align-items-center gap-1">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">

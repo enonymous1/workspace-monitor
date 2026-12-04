@@ -261,7 +261,11 @@
   </div>
 </form>
 {% if rows %}
-<table class="table table-striped table-hover">
+{# Not sortable: this table already sorts server-side through
+   the Sort dropdown above, and its day-group headers plus the
+   frozen filter script's own row handling would fight a
+   client-side sorter. #}
+<table class="table table-striped table-hover" data-no-sort>
   <thead><tr><th>User</th><th>Clock in</th><th>Clock out</th><th>Location</th></tr></thead>
   {# Chronological sorts group the page's rows under one
      header per day (weekday, date, and the day's total

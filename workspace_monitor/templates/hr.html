@@ -27,7 +27,7 @@
     {% call card("Job descriptions & postings", header_actions_html=add_job_btn) %}
 <p>These are local records. There is no Indeed sync: Indeed's posting APIs need partner approval, so the actual posting happens in Indeed's own dashboard (links below), and application counts here are entered manually.</p>
 <table class="table table-striped table-hover">
-  <thead><tr><th>Title</th><th>Location</th><th>Pay range</th><th>Status</th><th>Applications</th><th>Posting link</th><th>Description</th><th></th></tr></thead>
+  <thead><tr><th>Title</th><th>Location</th><th>Pay range</th><th>Status</th><th>Applications</th><th>Posting link</th><th>Description</th><th data-no-sort></th></tr></thead>
   <tbody>
   {% for job in jobs %}
     <tr>

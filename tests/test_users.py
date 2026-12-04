@@ -21,7 +21,7 @@ def _colors(client):
 def test_users_page_shows_color_column(client):
     login(client)
     html = client.get("/users").get_data(as_text=True)
-    assert "<th>Color</th>" in html
+    assert "<th data-no-sort>Color</th>" in html
     assert 'type="color"' in html
     assert 'name="color"' in html
     # The default palette color is the picker's value.

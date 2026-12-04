@@ -1,5 +1,35 @@
 # Changelog
 
+## 3.7.19 — 2026-12-03
+
+### Added
+
+- **Tables sort by clicking a column header — on by
+  default.** One shared script (`static/sort.js`, loaded
+  on every page) makes every data table sortable:
+  Directory, roster, job postings, Users, Collateral items
+  and mail-out history, Mileage, Voice logs, the schedule
+  list view, and the Classroom coursework tables. Click
+  cycles ascending, descending, then back to the page's
+  original order; the sorted header shows ▲/▼ and carries
+  `aria-sort`, and headers are keyboard-operable
+  (Enter/Space). Numbers sort numerically (currency and
+  commas stripped), ISO dates sort chronologically,
+  everything else sorts as case-insensitive text, and
+  empty values always sort last. Last login sorts on the
+  raw ISO time stored in the cell's `data-sort`
+  attribute, not the friendly display text.
+- **Two tables deliberately do not sort:** the attendance
+  records (already sorted server-side through its Sort
+  dropdown, with day-group headers and its own frozen
+  filter script) and the schedule month grid (a calendar,
+  not a list) carry `data-no-sort`. Button and
+  color-picker columns (Users Color and every Actions
+  column) carry `data-no-sort` on their headers. Sorting
+  only reorders rows in the browser, so it works the same
+  on the live app and on the frozen Pages demo, and the
+  frozen filter scripts keep working on the sorted rows.
+
 ## 3.7.18 — 2026-12-03
 
 ### Changed

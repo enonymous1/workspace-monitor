@@ -128,6 +128,22 @@ main h1 {
    header row — the first row of each day's tbody — with
    the stripe color; style.css loads after Bootstrap, so
    the tie breaks our way. */
+/* Sortable table headers (static/sort.js): every data table
+   sorts by clicking a header, unless the table or the header
+   carries data-no-sort. */
+th.sortable {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+th.sortable:hover {
+  text-decoration: underline;
+}
+
+.sort-indicator {
+  font-size: 0.8em;
+}
+
 .table tbody tr.day-group-header th {
   background-color: var(--bs-tertiary-bg);
 }
