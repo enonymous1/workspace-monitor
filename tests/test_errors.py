@@ -4,7 +4,7 @@
 a way home) instead of Flask's bare default page. An
 unauthenticated user hitting a role-gated page is redirected
 to login with ?next= and an explanation, and lands on the
-page they asked for after login — ?next= is honoured only
+page they asked for after login — ?next= is honored only
 for same-site paths.
 """
 

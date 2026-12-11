@@ -1,0 +1,68 @@
+{# Theme picker: one top-bar icon button (sun = Light, moon =
+   Dark, half-circle = Auto) opening a dropdown with two
+   menuitemradio groups — Mode and Palette. Palette picks keep
+   the menu open so palettes can be previewed live. #}
+<div class="theme-picker">
+  <button type="button" id="theme-button"
+          class="btn btn-sm btn-outline-secondary theme-button"
+          aria-haspopup="menu" aria-expanded="false"
+          aria-label="Theme" title="Theme">
+    <i class="bi bi-sun-fill theme-icon icon-light" aria-hidden="true"></i>
+    <i class="bi bi-moon-fill theme-icon icon-dark" aria-hidden="true"></i>
+    <i class="bi bi-circle-half theme-icon icon-auto" aria-hidden="true"></i>
+  </button>
+  <div class="theme-menu" id="theme-menu" role="menu"
+       aria-label="Theme" hidden>
+    <div class="theme-menu-group-label" aria-hidden="true">Mode</div>
+    <button type="button" role="menuitemradio" aria-checked="false"
+            data-theme-choice="light">
+      <i class="bi bi-sun-fill" aria-hidden="true"></i>
+      <span>Light</span>
+      <span class="theme-check" aria-hidden="true">&#10003;</span>
+    </button>
+    <button type="button" role="menuitemradio" aria-checked="false"
+            data-theme-choice="dark">
+      <i class="bi bi-moon-fill" aria-hidden="true"></i>
+      <span>Dark</span>
+      <span class="theme-check" aria-hidden="true">&#10003;</span>
+    </button>
+    <button type="button" role="menuitemradio" aria-checked="true"
+            data-theme-choice="auto">
+      <i class="bi bi-circle-half" aria-hidden="true"></i>
+      <span>Auto</span>
+      <span class="theme-check" aria-hidden="true">&#10003;</span>
+    </button>
+    <hr class="theme-menu-separator">
+    <div class="theme-menu-group-label" aria-hidden="true">Palette</div>
+    <button type="button" role="menuitemradio" aria-checked="true"
+            data-palette-choice="slate">
+      <span>Slate</span>
+      <span class="palette-swatches" aria-hidden="true"><span class="swatch-dot dot-bg"></span><span class="swatch-dot dot-surface"></span><span class="swatch-dot dot-accent"></span></span>
+      <span class="theme-check" aria-hidden="true">&#10003;</span>
+    </button>
+    <button type="button" role="menuitemradio" aria-checked="false"
+            data-palette-choice="ocean">
+      <span>Ocean</span>
+      <span class="palette-swatches" aria-hidden="true"><span class="swatch-dot dot-bg"></span><span class="swatch-dot dot-surface"></span><span class="swatch-dot dot-accent"></span></span>
+      <span class="theme-check" aria-hidden="true">&#10003;</span>
+    </button>
+    <button type="button" role="menuitemradio" aria-checked="false"
+            data-palette-choice="forest">
+      <span>Forest</span>
+      <span class="palette-swatches" aria-hidden="true"><span class="swatch-dot dot-bg"></span><span class="swatch-dot dot-surface"></span><span class="swatch-dot dot-accent"></span></span>
+      <span class="theme-check" aria-hidden="true">&#10003;</span>
+    </button>
+    <button type="button" role="menuitemradio" aria-checked="false"
+            data-palette-choice="ember">
+      <span>Ember</span>
+      <span class="palette-swatches" aria-hidden="true"><span class="swatch-dot dot-bg"></span><span class="swatch-dot dot-surface"></span><span class="swatch-dot dot-accent"></span></span>
+      <span class="theme-check" aria-hidden="true">&#10003;</span>
+    </button>
+    <button type="button" role="menuitemradio" aria-checked="false"
+            data-palette-choice="plum">
+      <span>Plum</span>
+      <span class="palette-swatches" aria-hidden="true"><span class="swatch-dot dot-bg"></span><span class="swatch-dot dot-surface"></span><span class="swatch-dot dot-accent"></span></span>
+      <span class="theme-check" aria-hidden="true">&#10003;</span>
+    </button>
+  </div>
+</div>

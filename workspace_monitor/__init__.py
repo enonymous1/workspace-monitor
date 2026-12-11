@@ -26,7 +26,7 @@ from flask import Flask, session
 from workspace_monitor.config import Settings
 from workspace_monitor.rate_limit import LoginRateLimiter
 
-__version__ = "3.7.19"
+__version__ = "3.8.0"
 
 logger = logging.getLogger(__name__)
 
@@ -70,7 +70,11 @@ def create_app(settings: Settings | None = None) -> Flask:
 
     @app.context_processor
     def _inject_helpers():
-        return {"current_user": get_current_user(), "csrf_token": csrf_token()}
+        return {
+            "current_user": get_current_user(),
+            "csrf_token": csrf_token(),
+            "app_version": __version__,
+        }
 
     from workspace_monitor.routes import (
         attendance,

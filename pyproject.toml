@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "workspace-monitor"
-version = "3.7.19"
+version = "3.8.0"
 description = "Workspace dashboard: attendance, schedule, mileage, directory, and distance calculator (Flask + Jinja2)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -36,6 +36,8 @@ workspace_monitor = [
     "templates/*.html",
     "templates/components/*.html",
     "static/*.css",
+    "static/*.js",
+    "static/*.svg",
     "static/vendor/*",
     "static/vendor/fonts/*",
 ]

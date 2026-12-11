@@ -1,0 +1,45 @@
+{
+  "commit": "804afa8b6fabf94d491bcfd197bcd233a729be1a",
+  "captured_at": "2026-12-11T17:04:50.624159+00:00",
+  "source": "frozen demo (scripts/freeze.py), home page, default Slate palette; dark via --force-dark-mode (Auto theme, dark OS preference), light is the plain default. Gallery shots in docs/assets/ are the same freeze at 1280x900 light.",
+  "shots": [
+    {
+      "file": "desktop-dark.png",
+      "width": 1440,
+      "height": 900,
+      "theme": "dark"
+    },
+    {
+      "file": "desktop-light.png",
+      "width": 1440,
+      "height": 900,
+      "theme": "light"
+    },
+    {
+      "file": "mobile-dark.png",
+      "width": 390,
+      "height": 844,
+      "theme": "dark"
+    },
+    {
+      "file": "mobile-light.png",
+      "width": 390,
+      "height": 844,
+      "theme": "light"
+    }
+  ],
+  "gallery": [
+    "docs/assets/login.png",
+    "docs/assets/home-dashboard.png",
+    "docs/assets/attendance-admin.png",
+    "docs/assets/schedule-calendar.png",
+    "docs/assets/mileage-view.png",
+    "docs/assets/directory.png",
+    "docs/assets/distance-route.png",
+    "docs/assets/users.png",
+    "docs/assets/collateral.png",
+    "docs/assets/hr.png",
+    "docs/assets/voice.png",
+    "docs/assets/classroom.png"
+  ]
+}

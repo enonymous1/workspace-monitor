@@ -109,7 +109,7 @@ def login():
         session["user_email"] = email
         session["full_name"] = user["full_name"]
         session["role"] = Role.normalize(user["role"]).value
-        # ?next= is honoured only for same-site paths (see
+        # ?next= is honored only for same-site paths (see
         # helpers.safe_next): a crafted login link must not
         # bounce a user off-site after login.
         return redirect(safe_next(request.args.get("next"), url_for("main.home")))

@@ -3,7 +3,7 @@
 Filters auto-apply (a chip toggle or date change refreshes
 just the content card, no full-page reload); prev/next are
 link buttons in the content card's header, ‹ Previous on
-the left, the title centred, Next › on the right."""
+the left, the title centered, Next › on the right."""
 
 from __future__ import annotations
 
@@ -376,7 +376,7 @@ def test_schedule_events_carry_user_email_for_freeze_filter(client):
 def test_prev_next_are_link_buttons_in_the_content_card(client):
     """Prev/next live in the content card's header, not the
     Filters card: ‹ Previous, the date picker, and Next ›
-    as one centred group, with Export and Print at the
+    as one centered group, with Export and Print at the
     header's right. The labels carry no view word, so the
     buttons stay one width in every view; Clear is the only
     outline-secondary button left in the Filters card."""
@@ -392,7 +392,7 @@ def test_prev_next_are_link_buttons_in_the_content_card(client):
         html,
     )
     assert prev and nxt
-    # Order in the markup: Previous, then the centred
+    # Order in the markup: Previous, then the centered
     # title (the date picker now), then Next, then Export
     # and Print — all inside the one content card's header.
     title = html.index('name="week_start"')

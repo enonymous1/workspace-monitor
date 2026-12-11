@@ -1,24 +1,51 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme-mode="auto" data-bs-theme="light" data-palette="slate">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>{% block title %}workspace-monitor{% endblock %}</title>
+<link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
 <script>
   /* Set the theme before the stylesheets load, so there is no
-     light flash on a dark-preferring device. Saved choice wins;
-     otherwise follow prefers-color-scheme. AdminLTE 4 / Bootstrap
-     5.3 read this same data-bs-theme attribute; the wm-theme
-     localStorage key is unchanged from v3.0.1, so a saved choice
-     carries over. */
+     light flash on a dark-preferring device. Stored values are
+     the MODE (light/dark/auto; Auto follows the OS) and the
+     PALETTE (slate/ocean/forest/ember/plum). Bootstrap/AdminLTE
+     read the resolved data-bs-theme attribute. A pre-v3.8
+     wm-theme value (light/dark only) migrates to the mode key
+     once; with no stored choice the mode is Auto. Keep the
+     defaults in sync with static/theme.js. */
   (function () {
+    var DEFAULT_MODE = "auto";
+    var DEFAULT_PALETTE = "slate";
+    var mode = DEFAULT_MODE;
+    var palette = DEFAULT_PALETTE;
     try {
-      var theme = localStorage.getItem("wm-theme");
-      if (!theme) {
-        theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      var storedMode = localStorage.getItem("wm-theme-mode");
+      if (storedMode === "light" || storedMode === "dark" ||
+          storedMode === "auto") {
+        mode = storedMode;
+      } else {
+        var legacy = localStorage.getItem("wm-theme");
+        if (legacy === "light" || legacy === "dark") {
+          mode = legacy;
+          localStorage.setItem("wm-theme-mode", legacy);
+          localStorage.removeItem("wm-theme");
+        }
       }
-      document.documentElement.setAttribute("data-bs-theme", theme);
-    } catch (e) {}
+      var storedPalette = localStorage.getItem("wm-theme-palette");
+      if (["slate", "ocean", "forest", "ember", "plum"]
+          .indexOf(storedPalette) !== -1) {
+        palette = storedPalette;
+      }
+    } catch (e) { /* storage unavailable: stay on defaults */ }
+    var dark = mode === "dark" ||
+      (mode === "auto" &&
+       window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.setAttribute("data-theme-mode", mode);
+    document.documentElement.setAttribute(
+      "data-bs-theme", dark ? "dark" : "light");
+    document.documentElement.setAttribute("data-palette", palette);
   })();
 </script>
 <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
@@ -27,9 +54,11 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 {% block head %}{% endblock %}
 </head>
-<body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
+<body class="layout-fixed sidebar-expand-lg">
+<a class="skip-link" href="#main-content">Skip to main content</a>
+{% if current_user %}<a class="skip-link" href="#main-nav">Skip to navigation</a>{% endif %}
 <div class="app-wrapper">
-  <nav class="app-header navbar navbar-expand bg-body">
+  <nav class="app-header navbar navbar-expand">
     <div class="container-fluid">
       <ul class="navbar-nav">
         {% if current_user %}
@@ -75,80 +104,80 @@
         </li>
         {% endif %}
         <li class="nav-item ms-2">
-          <button type="button" id="theme-toggle" class="btn btn-sm btn-outline-secondary" aria-label="Toggle dark mode"><i class="bi bi-moon-fill"></i></button>
+          {% include "_theme_picker.html" %}
         </li>
       </ul>
     </div>
   </nav>
   {% if current_user %}
-  <aside class="app-sidebar bg-body-secondary shadow">
+  <aside class="app-sidebar shadow">
     <div class="sidebar-brand">
       <a href="{{ url_for('main.home') }}" class="brand-link">
         <span class="brand-text fw-light">workspace-monitor</span>
       </a>
     </div>
     <div class="sidebar-wrapper">
-      <nav class="mt-2">
+      <nav class="mt-2" id="main-nav" aria-label="Main" tabindex="-1">
         <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" role="menu" data-accordion="false">
           {% set section = request.endpoint.split('.')[0] if request.endpoint else '' %}
           <li class="nav-header">MAIN</li>
           <li class="nav-item">
-            <a href="{{ url_for('main.home') }}" class="nav-link {% if section == 'main' %}active{% endif %}">
+            <a href="{{ url_for('main.home') }}" class="nav-link {% if section == 'main' %}active{% endif %}"{% if section == 'main' %} aria-current="page"{% endif %}>
               <i class="nav-icon bi bi-house"></i><p>Home</p>
             </a>
           </li>
           <li class="nav-item">
-            <a href="{{ url_for('attendance.attendance') }}" class="nav-link {% if section == 'attendance' %}active{% endif %}">
+            <a href="{{ url_for('attendance.attendance') }}" class="nav-link {% if section == 'attendance' %}active{% endif %}"{% if section == 'attendance' %} aria-current="page"{% endif %}>
               <i class="nav-icon bi bi-clock"></i><p>Attendance</p>
             </a>
           </li>
           <li class="nav-item">
-            <a href="{{ url_for('schedule.schedule') }}" class="nav-link {% if section == 'schedule' %}active{% endif %}">
+            <a href="{{ url_for('schedule.schedule') }}" class="nav-link {% if section == 'schedule' %}active{% endif %}"{% if section == 'schedule' %} aria-current="page"{% endif %}>
               <i class="nav-icon bi bi-calendar-week"></i><p>Schedule</p>
             </a>
           </li>
           <li class="nav-item">
-            <a href="{{ url_for('mileage.mileage') }}" class="nav-link {% if section == 'mileage' %}active{% endif %}">
+            <a href="{{ url_for('mileage.mileage') }}" class="nav-link {% if section == 'mileage' %}active{% endif %}"{% if section == 'mileage' %} aria-current="page"{% endif %}>
               <i class="nav-icon bi bi-car-front"></i><p>Mileage</p>
             </a>
           </li>
           <li class="nav-item">
-            <a href="{{ url_for('distance.distance') }}" class="nav-link {% if section == 'distance' %}active{% endif %}">
+            <a href="{{ url_for('distance.distance') }}" class="nav-link {% if section == 'distance' %}active{% endif %}"{% if section == 'distance' %} aria-current="page"{% endif %}>
               <i class="nav-icon bi bi-geo-alt"></i><p>Distance</p>
             </a>
           </li>
           <li class="nav-header">PEOPLE</li>
           <li class="nav-item">
-            <a href="{{ url_for('directory.directory') }}" class="nav-link {% if section == 'directory' %}active{% endif %}">
+            <a href="{{ url_for('directory.directory') }}" class="nav-link {% if section == 'directory' %}active{% endif %}"{% if section == 'directory' %} aria-current="page"{% endif %}>
               <i class="nav-icon bi bi-people"></i><p>Directory</p>
             </a>
           </li>
           {% if current_user.role.value == 'Admin' %}
           <li class="nav-item">
-            <a href="{{ url_for('users.users') }}" class="nav-link {% if section == 'users' %}active{% endif %}">
+            <a href="{{ url_for('users.users') }}" class="nav-link {% if section == 'users' %}active{% endif %}"{% if section == 'users' %} aria-current="page"{% endif %}>
               <i class="nav-icon bi bi-person-gear"></i><p>Users</p>
             </a>
           </li>
           {% endif %}
           <li class="nav-header">OPERATIONS</li>
           <li class="nav-item">
-            <a href="{{ url_for('collateral.collateral') }}" class="nav-link {% if section == 'collateral' %}active{% endif %}">
+            <a href="{{ url_for('collateral.collateral') }}" class="nav-link {% if section == 'collateral' %}active{% endif %}"{% if section == 'collateral' %} aria-current="page"{% endif %}>
               <i class="nav-icon bi bi-envelope-paper"></i><p>Collateral</p>
             </a>
           </li>
           <li class="nav-item">
-            <a href="{{ url_for('hr.hr') }}" class="nav-link {% if section == 'hr' %}active{% endif %}">
+            <a href="{{ url_for('hr.hr') }}" class="nav-link {% if section == 'hr' %}active{% endif %}"{% if section == 'hr' %} aria-current="page"{% endif %}>
               <i class="nav-icon bi bi-briefcase"></i><p>HR</p>
             </a>
           </li>
           <li class="nav-item">
-            <a href="{{ url_for('voice.voice') }}" class="nav-link {% if section == 'voice' %}active{% endif %}">
+            <a href="{{ url_for('voice.voice') }}" class="nav-link {% if section == 'voice' %}active{% endif %}"{% if section == 'voice' %} aria-current="page"{% endif %}>
               <i class="nav-icon bi bi-telephone"></i><p>Voice</p>
             </a>
           </li>
           {% if current_user.role.value in ('Admin', 'Supervisor') %}
           <li class="nav-item">
-            <a href="{{ url_for('classroom.classroom') }}" class="nav-link {% if section == 'classroom' %}active{% endif %}">
+            <a href="{{ url_for('classroom.classroom') }}" class="nav-link {% if section == 'classroom' %}active{% endif %}"{% if section == 'classroom' %} aria-current="page"{% endif %}>
               <i class="nav-icon bi bi-mortarboard"></i><p>Classroom</p>
             </a>
           </li>
@@ -158,7 +187,7 @@
     </div>
   </aside>
   {% endif %}
-  <main class="app-main">
+  <main class="app-main" id="main-content" tabindex="-1">
     <div class="app-content">
       <div class="container-fluid">
         {% with messages = get_flashed_messages(with_categories=true) %}
@@ -171,46 +200,12 @@
     </div>
   </main>
   <footer class="app-footer">
-    <strong>workspace-monitor</strong> — Flask + Jinja2 + SQLite, AdminLTE 4 shell.
+    <strong>workspace-monitor</strong> v{{ app_version }} — Flask + Jinja2 + SQLite, AdminLTE 4 shell.
   </footer>
 </div>
 <script src="{{ url_for('static', filename='vendor/bootstrap.bundle.min.js') }}"></script>
 <script src="{{ url_for('static', filename='vendor/adminlte.min.js') }}"></script>
+<script src="{{ url_for('static', filename='theme.js') }}"></script>
 <script src="{{ url_for('static', filename='sort.js') }}"></script>
-<script>
-  /* Theme toggle: flips data-bs-theme and saves the choice to
-     wm-theme. With no saved choice, the page keeps following the
-     system preference as it changes. */
-  (function () {
-    var button = document.getElementById("theme-toggle");
-    if (!button) return;
-    function label() {
-      // The icon is the mode the button switches TO, same as
-      // the old Light/Dark text: sun in dark mode, moon in
-      // light mode. (The button's initial icon above is the
-      // moon; this runs on load and corrects it.)
-      var dark = document.documentElement.getAttribute("data-bs-theme") === "dark";
-      button.innerHTML = dark
-        ? '<i class="bi bi-sun-fill"></i>'
-        : '<i class="bi bi-moon-fill"></i>';
-      button.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-    }
-    button.addEventListener("click", function () {
-      var next = document.documentElement.getAttribute("data-bs-theme") === "dark" ? "light" : "dark";
-      document.documentElement.setAttribute("data-bs-theme", next);
-      try { localStorage.setItem("wm-theme", next); } catch (e) {}
-      label();
-    });
-    try {
-      if (!localStorage.getItem("wm-theme")) {
-        window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function (e) {
-          document.documentElement.setAttribute("data-bs-theme", e.matches ? "dark" : "light");
-          label();
-        });
-      }
-    } catch (e) {}
-    label();
-  })();
-</script>
 </body>
 </html>

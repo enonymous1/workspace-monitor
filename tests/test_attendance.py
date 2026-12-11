@@ -495,7 +495,7 @@ def test_map_legend_is_a_modal_not_a_card_footer(client):
 
 def test_map_has_locate_button(client):
     """A crosshair button on the map itself, sharing the
-    "Use my location" behaviour: fill the clock-in fields and
+    "Use my location" behavior: fill the clock-in fields and
     pan the map to where you are."""
     login(client)
     html = _html(client, "/attendance?per_page=100")

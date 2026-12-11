@@ -1,5 +1,54 @@
 # Changelog
 
+## 3.8.0 — 2026-12-11
+
+### Added
+
+- **Theme picker with five palettes.** The binary Dark/Light
+  button is now the standard top-bar picker: one icon button
+  (sun = Light, moon = Dark, half-circle = Auto) opening a
+  dropdown with Mode (Light/Dark/Auto, Auto follows the OS
+  live) and Palette (Slate, Ocean, Forest, Ember, Plum — each
+  with light and dark variants and swatches; palette picks
+  keep the menu open for live preview). Stored values are the
+  mode and palette (`wm-theme-mode` / `wm-theme-palette`); a
+  pre-v3.8 `wm-theme` choice migrates automatically, and with
+  no stored choice the mode is Auto. Palette tokens are the
+  canonical set shared with the project templates, mapped onto
+  Bootstrap/AdminLTE variables in `static/style.css` — the
+  AdminLTE shell itself is unchanged. Every palette/mode
+  text, muted, link, button, and sidebar pairing meets WCAG
+  AA, guarded by computed-contrast tests. The picker is
+  keyboard-operable (arrows, Home/End, Escape) and works the
+  same on the frozen Pages demo.
+- **Thin themed scrollbars** with a stable gutter, site-wide,
+  thumb color from the active palette.
+- **Favicon, skip links, `aria-current="page"`** on the active
+  sidebar link, and the app version in the footer.
+- **Next-available-port serving.** The configured port is a
+  preference: if it is taken, the next free port is used and
+  the actual URL is logged loudly. Startup never fails on a
+  taken port and never kills whatever holds it.
+- **Grouped monthly Dependabot** for GitHub Actions and pip,
+  `docs/workflows.md` (every workflow/action with vendor,
+  link, and typical usage), and `CONTRIBUTING.md`.
+- **Standard screenshot set** (`screenshots/` desktop/mobile ×
+  dark/light plus `manifest.json` with the capture commit) and
+  a refreshed per-page gallery, both captured from the frozen
+  demo by the new `tools/capture_screenshots.py`.
+
+### Fixed
+
+- **Package data:** `static/*.js` and `static/*.svg` now ship
+  in an installed package — previously `sort.js` (and now
+  `theme.js` / `favicon.svg`) would have been missing outside
+  a repo checkout.
+- **README truth pass:** real CI/Pages badges, schedule editor
+  and modal/sortable-table features documented, correct test
+  count, American spelling in current docs and comments
+  (changelog history untouched), and the Home page closing
+  line lists every sidebar page.
+
 ## 3.7.19 — 2026-12-03
 
 ### Added
