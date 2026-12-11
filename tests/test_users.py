@@ -107,3 +107,72 @@ def test_set_color_unknown_user_is_refused(client):
         follow_redirects=True,
     )
     assert "User not found." in response.get_data(as_text=True)
+
+
+def test_password_over_72_bytes_is_refused_on_create(client):
+    # bcrypt 5 raises ValueError past 72 bytes instead of
+    # truncating; the form must refuse it, not 500.
+    login(client)
+    response = client.post(
+        "/users/add",
+        data={
+            "email": "longpw@example.com",
+            "full_name": "Long Password",
+            "password": "x" * 73,
+            "role": "Standard",
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "Password must be at most 72 bytes." in response.get_data(as_text=True)
+    assert "longpw@example.com" not in client.get("/users").get_data(as_text=True)
+
+
+def test_password_over_72_bytes_is_refused_on_reset(client):
+    login(client)
+    long_password = "é" * 37  # 74 bytes in UTF-8, 37 characters
+    response = client.post(
+        "/users/reset-password",
+        data={
+            "email": "jane.doe@example.com",
+            "new_password": long_password,
+            "confirm_password": long_password,
+        },
+        follow_redirects=True,
+    )
+    assert response.status_code == 200
+    assert "New password must be at most 72 bytes." in response.get_data(as_text=True)
+
+
+def test_password_of_exactly_72_bytes_is_accepted(client):
+    login(client)
+    password = "é" * 36  # exactly 72 bytes in UTF-8
+    response = client.post(
+        "/users/add",
+        data={
+            "email": "exactpw@example.com",
+            "full_name": "Exact Password",
+            "password": password,
+            "role": "Standard",
+        },
+        follow_redirects=True,
+    )
+    assert "User exactpw@example.com created." in response.get_data(as_text=True)
+    # And it logs in: verify path handles the boundary too.
+    client.post("/logout")
+    response = client.post(
+        "/login",
+        data={"email": "exactpw@example.com", "password": password},
+        follow_redirects=True,
+    )
+    assert "Welcome, Exact Password!" in response.get_data(as_text=True)
+
+
+def test_login_with_overlong_password_fails_cleanly(client):
+    response = client.post(
+        "/login",
+        data={"email": "admin@example.com", "password": "x" * 200},
+        follow_redirects=True,
+    )
+    assert response.status_code == 401
+    assert "Invalid email or password." in response.get_data(as_text=True)

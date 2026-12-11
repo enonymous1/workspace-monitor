@@ -72,7 +72,22 @@ def _load_secret() -> str:
 SECRET_KEY = _load_secret()
 
 
+# bcrypt only hashes the first 72 bytes of a password; bcrypt
+# 5 raises ValueError beyond that instead of silently
+# truncating. Reject longer passwords at the form so an admin
+# setting one gets a clear error, not a 500.
+MAX_PASSWORD_BYTES = 72
+
+
+def password_too_long(password: str) -> bool:
+    """True when the password exceeds bcrypt's 72-byte limit
+    (bytes, not characters — multibyte characters count more)."""
+    return len(password.encode("utf-8")) > MAX_PASSWORD_BYTES
+
+
 def hash_password(password: str) -> str:
+    if password_too_long(password):
+        raise ValueError(f"Password must be at most {MAX_PASSWORD_BYTES} bytes.")
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
 

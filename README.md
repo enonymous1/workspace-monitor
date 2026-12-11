@@ -170,7 +170,7 @@ ruff format --check workspace_monitor tests scripts run_app.py
 python -m pytest -q
 ```
 
-Tests use a throwaway Flask app and database per test (140 tests): login/logout, role visibility and View-as, clock-in/out and double clock-in, schedule views and editor, mileage attribution and all-or-nothing bulk upload, directory permissions, modal pages, sortable tables, theme palettes with computed WCAG contrast, distance caching (with mocked Nominatim/OSRM), CSRF, rate limiting, suspension, seed counts, the freeze build, workflow/docs guards, the screenshot manifest, and version agreement. CI runs the same gates on Python 3.11 and 3.12, plus a freeze check.
+Tests use a throwaway Flask app and database per test (144 tests): login/logout, role visibility and View-as, clock-in/out and double clock-in, schedule views and editor, mileage attribution and all-or-nothing bulk upload, directory permissions, modal pages, sortable tables, theme palettes with computed WCAG contrast, distance caching (with mocked Nominatim/OSRM), CSRF, rate limiting, suspension, seed counts, the freeze build, workflow/docs guards, the screenshot manifest, and version agreement. CI runs the same gates on Python 3.11 and 3.12, plus a freeze check.
 
 ## Known limitations
 

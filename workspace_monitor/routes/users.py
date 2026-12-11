@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from flask import Blueprint, flash, redirect, render_template, request, url_for
 
-from workspace_monitor.auth import Role, hash_password
+from workspace_monitor.auth import MAX_PASSWORD_BYTES, Role, hash_password, password_too_long
 from workspace_monitor.database import get_db_connection
 from workspace_monitor.helpers import (
     admin_required,
@@ -70,6 +70,9 @@ def add_user():
         return redirect(url_for("users.users"))
     if len(password) < 8:
         flash("Password must be at least 8 characters.", "error")
+        return redirect(url_for("users.users"))
+    if password_too_long(password):
+        flash(f"Password must be at most {MAX_PASSWORD_BYTES} bytes.", "error")
         return redirect(url_for("users.users"))
     conn = get_db_connection()
     try:
@@ -213,6 +216,9 @@ def reset_password():
     confirm = request.form.get("confirm_password", "")
     if len(new_password) < 8 or new_password != confirm:
         flash("New password must be at least 8 characters and match its confirmation.", "error")
+        return redirect(url_for("users.users"))
+    if password_too_long(new_password):
+        flash(f"New password must be at most {MAX_PASSWORD_BYTES} bytes.", "error")
         return redirect(url_for("users.users"))
     conn = get_db_connection()
     try:

@@ -1,5 +1,18 @@
 # Changelog
 
+## 3.8.1 — 2026-12-11
+
+### Fixed
+
+- **Passwords over 72 bytes are refused with a form error**
+  on user create and admin reset. bcrypt only hashes the
+  first 72 bytes, and bcrypt 5 (Dependabot PR #1) raises
+  `ValueError` beyond that instead of silently truncating —
+  without the guard, an admin setting a longer password
+  would have hit a 500 after the bump. The limit is bytes,
+  not characters; exactly 72 bytes still works, and login
+  with an overlong password fails cleanly as invalid.
+
 ## 3.8.0 — 2026-12-11
 
 ### Added
